@@ -168,7 +168,7 @@ export function createHud(data) {
         const c = f.capsules[i];
         if (!c) return `<div class="inv empty">${i + 1}</div>`;
         const ok = c.riderId === f.rider.id;
-        return `<div class="inv cap${i === f.cIdx ? ' sel' : ''}${ok ? '' : ' ng'}" style="border-color:${c.color}">${i + 1} ${esc(c.name)}</div>`;
+        return `<div class="inv cap${i === f.cIdx ? ' sel' : ''}${ok ? '' : ' ng'}" style="border-color:${esc(c.color)}">${i + 1} ${esc(c.name)}</div>`;
       }).join('');
       setHtml(el.capsules, 'c', caps);
     } else {
@@ -193,7 +193,7 @@ export function createHud(data) {
     el.prompt.classList.toggle('hidden', !prompt);
 
     el.spectate.classList.toggle('hidden', !info.spectating);
-    if (info.spectating) setText(el.spectate, 'spec', `観戦中：${f.name}（${modeLabel(f)}）　Space 切り替え　Enter 結果へ`);
+    if (info.spectating) setText(el.spectate, 'spec', `観戦中：${f.name}（${modeLabel(f)}）　Space 切り替え　Enter ${info.online ? '部屋を出る' : '結果へ'}`);
 
     drawMinimap(W, f);
     if (noticeTimer > 0) { noticeTimer -= dt; if (noticeTimer <= 0) el.notice.style.opacity = 0; }

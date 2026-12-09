@@ -1,7 +1,10 @@
 // ロビー：モード・陣営・ライダー（または怪人）・技の付け替え・人数・強さを選ぶ
 const KEY = 'rsr-lobby-v2';
 
-export function createLobby(data, onStart) {
+// handlers = { onStart(cfg), onHost(cfg), onJoin(cfg, code), onBackRoom(cfg) }
+export function createLobby(data, handlers) {
+  const onStart = handlers.onStart;
+  let inRoom = false, busy = false;
   const $ = (id) => document.getElementById(id);
   const move = (id) => data.moveById[id];
   let saved = {};
@@ -56,7 +59,7 @@ export function createLobby(data, onStart) {
   }
 
   function render() {
-    seg('sel-mode', [['battle', 'バトル（NPCと最後の1人まで）'], ['training', 'トレーニング']], () => cfg.mode, v => cfg.mode = v);
+    seg('sel-mode', [['battle', 'バトル（NPC）'], ['online', 'オンライン'], ['training', 'トレーニング']], () => cfg.mode, v => cfg.mode = v);
     seg('sel-side', [['rider', 'ライダー'], ['kaijin', '怪人']], () => cfg.side, v => cfg.side = v);
     seg('sel-rider', data.riders.map(r => [r.id, `${r.name}（${r.beast}）`]), () => cfg.riderId, v => {
       if (v !== cfg.riderId) { const r = data.riderById[v]; cfg.riderId = v; cfg.skills = [...r.defaultSkills]; cfg.finisher = r.defaultFinisher; }
@@ -71,7 +74,13 @@ export function createLobby(data, onStart) {
     $('field-kaijin').classList.toggle('hidden', isRider);
     $('rider-loadout').classList.toggle('hidden', !isRider);
     $('kaijin-loadout').classList.toggle('hidden', isRider);
-    $('battle-opts').classList.toggle('hidden', cfg.mode !== 'battle');
+    $('battle-opts').classList.toggle('hidden', cfg.mode === 'training');
+    const online = cfg.mode === 'online';
+    $('online-box').classList.toggle('hidden', !online);
+    $('online-new').classList.toggle('hidden', inRoom);
+    $('btn-back-room').classList.toggle('hidden', !inRoom);
+    $('start-btn').classList.toggle('hidden', online);
+    $('btn-host').disabled = $('btn-join').disabled = busy;
 
     if (isRider) {
       const r = data.riderById[cfg.riderId];
@@ -101,19 +110,27 @@ export function createLobby(data, onStart) {
     }
     const ready = !isRider || cfg.skills.length === 3;
     $('start-btn').disabled = !ready;
+    $('btn-host').disabled = $('btn-join').disabled = $('btn-back-room').disabled = busy || !ready;
     $('start-btn').textContent = ready ? '出撃！' : `固有技をあと${3 - cfg.skills.length}つ選んでね`;
   }
 
   $('in-name').value = cfg.name ?? '';
   $('in-name').oninput = (e) => { cfg.name = e.target.value.trim(); };
-  $('start-btn').onclick = () => {
-    try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch { /* 保存できなくても遊べる */ }
-    onStart({ ...cfg, skills: [...cfg.skills] });
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch { /* 保存できなくても遊べる */ } return { ...cfg, skills: [...cfg.skills] }; };
+  $('start-btn').onclick = () => onStart(save());
+  $('btn-host').onclick = () => handlers.onHost(save());
+  $('btn-join').onclick = () => {
+    const code = $('in-code').value.trim().toUpperCase();
+    if (code.length < 4) { $('online-msg').textContent = '部屋コードを入れてね'; return; }
+    handlers.onJoin(save(), code);
   };
+  $('btn-back-room').onclick = () => handlers.onBackRoom(save());
   render();
 
   return {
     show(v) { $('lobby').classList.toggle('hidden', !v); if (v) render(); },
-    config: () => ({ ...cfg, skills: [...cfg.skills] })
+    config: () => ({ ...cfg, skills: [...cfg.skills] }),
+    setInRoom(v) { inRoom = v; if (v) cfg.mode = 'online'; render(); },
+    setBusy(v, text = '') { busy = v; $('online-msg').textContent = text; render(); }
   };
 }

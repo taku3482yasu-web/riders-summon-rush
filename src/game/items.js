@@ -8,6 +8,7 @@ const hex = (c) => (typeof c === 'string' ? parseInt(c.replace('#', ''), 16) : c
 export function createItems(W) {
   const { data } = W;
   const list = [];
+  let nextId = 1;
   const grades = data.items.grades;
 
   // ── アイテムを作る ──
@@ -92,8 +93,9 @@ export function createItems(W) {
     const { g, inner } = meshFor(item);
     g.position.set(x, 0.8, z);
     W.scene.add(g);
-    const gi = { item, pos: new THREE.Vector3(x, 0, z), mesh: g, inner, gone: false, phase: Math.random() * 6 };
+    const gi = { id: nextId++, item, pos: new THREE.Vector3(x, 0, z), mesh: g, inner, gone: false, phase: Math.random() * 6 };
     list.push(gi);
+    W.netItem?.('add', gi);
     return gi;
   }
 
@@ -103,6 +105,7 @@ export function createItems(W) {
     W.scene.remove(gi.mesh);
     const i = list.indexOf(gi);
     if (i >= 0) list.splice(i, 1);
+    W.netItem?.('del', gi);
   }
 
   function nearest(x, z, r, filter) {

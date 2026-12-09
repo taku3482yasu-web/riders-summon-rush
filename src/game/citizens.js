@@ -10,6 +10,7 @@ const HAIR = [0x3e2723, 0x212121, 0x795548, 0xfdd835, 0x5d4037];
 
 export function createCitizens(W) {
   const list = [];
+  let nextId = 1;
 
   function spawn(rng, count) {
     for (let i = 0; i < count; i++) {
@@ -19,7 +20,7 @@ export function createCitizens(W) {
       model.root.scale.setScalar(0.85);
       W.scene.add(model.root);
       list.push({
-        isCitizen: true, pos: new THREE.Vector3(p.x, 0, p.z), home: { x: p.x, z: p.z },
+        id: nextId++, isCitizen: true, pos: new THREE.Vector3(p.x, 0, p.z), home: { x: p.x, z: p.z },
         target: null, facing: rng.range(0, Math.PI * 2), danger: false, hold: 0, gone: false,
         model, wait: rng.range(0, 3), speed: 0
       });
@@ -108,7 +109,7 @@ export function createCitizens(W) {
     f.stats.rescued++;
     W.effects.ring(c.pos.x, c.pos.z, 1.8, 0x80deea);
     W.effects.pillar(c.pos.x, 0, c.pos.z, 0x80deea);
-    if (f.isPlayer) W.hud?.notice(`救助した！「ありがとう！」 ${roomy ? '' : '（持ち物がいっぱいなので足元に置いた）'}`);
+    W.tell(f, `救助した！「ありがとう！」 ${roomy ? '' : '（持ち物がいっぱいなので足元に置いた）'}`);
     remove(c);
   }
 

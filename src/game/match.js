@@ -14,7 +14,7 @@ import { createBot } from './bot.js';
 const BOT_NAMES = ['アカツキ', 'シグレ', 'ハヤテ', 'カゲロウ', 'ツバメ', 'イブキ', 'コハク', 'ナギ', 'ソウマ', 'ヒビキ', 'ミナト', 'レン', 'アオイ', 'カイ', 'ユズ', 'トキ', 'ホクト', 'ライカ', 'セツナ'];
 const CLOTHES = [0x3949ab, 0x00897b, 0x6d4c41, 0x5e35b1, 0x546e7a, 0xc0ca33, 0x00acc1, 0x8e24aa];
 
-function makeScene() {
+export function makeScene() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9fd3ff);
   scene.fog = new THREE.Fog(0x9fd3ff, 80, 220);
@@ -31,20 +31,26 @@ function shuffle(rng, arr) {
   return a;
 }
 
-export function createMatch({ data, config, camera, hud, controller, onEnd }) {
+// net（オンラインのホストのとき）：{ wrapEffects, attach(W), brainFor(human), afterStep(W, dt), onEnd(res) }
+export function createMatch({ data, config, camera, hud, controller, onEnd, net = null }) {
   const balance = data.balance;
   const stageData = data.stages[0];
   const scene = makeScene();
   const stage = buildStage(stageData);
   scene.add(stage.group);
-  const seed = (Date.now() & 0xffffff) ^ 0x5eed;
+  const seed = config.seed ?? ((Date.now() & 0xffffff) ^ 0x5eed);
 
   const W = {
     scene, stage, data, balance, camera, hud, mode: config.mode,
     time: 0, elapsed: 0, fighters: [], enemies: [], rng: makeRng(seed),
-    effects: createEffects(scene), combat: createCombat(), ridersInMatch: [], zone: null, player: null,
+    effects: net ? net.wrapEffects(createEffects(scene)) : createEffects(scene), combat: createCombat(), ridersInMatch: [], zone: null, player: null,
     ended: false, trainingKills: 0
   };
+  // お知らせの宛先（オンラインでは net が各プレイヤーへ送る）
+  W.tell = (f, text) => { if (f === W.player) hud.notice(text); W.netTell?.(f, text); };
+  W.announce = (text) => { hud.notice(text); W.netAnnounce?.(text); };
+  W.feedAll = (text) => { hud.feed(text); W.netFeed?.(text); };
+  net?.attach(W);
   W.items = createItems(W);
   W.citizens = createCitizens(W);
   const enemies = createEnemies(W);
@@ -66,23 +72,30 @@ export function createMatch({ data, config, camera, hud, controller, onEnd }) {
     return best;
   };
 
-  const playerCfg = {
-    id: 'p0', name: config.name || 'あなた', isPlayer: true, kind: config.side,
-    riderId: config.riderId, kaijinId: config.kaijinId,
-    loadout: config.side === 'rider' ? { skills: config.skills, finisher: config.finisher } : { skills: [], finisher: config.kaijinFinisher },
-    spawn: spotFor(0), facing: Math.PI, clothes: 0xe53935
-  };
-  W.ridersInMatch.push(...(config.side === 'rider' ? [config.riderId] : []));
-  const player = createFighter(W, playerCfg);
+  // 人間のプレイヤー（オフラインは自分だけ。オンラインは config.humans の全員、0番がホスト）
+  const humans = config.humans ?? [{ id: 'p0', name: config.name, side: config.side, riderId: config.riderId, kaijinId: config.kaijinId, skills: config.skills, finisher: config.finisher, kaijinFinisher: config.kaijinFinisher }];
+  const HUMAN_CLOTHES = [0xe53935, 0x1e88e5, 0x43a047, 0xfb8c00, 0x8e24aa, 0x00897b, 0xfdd835, 0x6d4c41, 0xd81b60, 0x3949ab, 0x7cb342, 0x546e7a];
+  humans.forEach((h, i) => {
+    const f = createFighter(W, {
+      id: h.id, name: h.name || (i === 0 ? 'あなた' : `プレイヤー${i + 1}`), isPlayer: i === 0, kind: h.side,
+      riderId: h.riderId, kaijinId: h.kaijinId,
+      loadout: h.side === 'rider' ? { skills: h.skills, finisher: h.finisher } : { skills: [], finisher: h.kaijinFinisher },
+      spawn: spotFor(i), facing: Math.PI, clothes: HUMAN_CLOTHES[i % HUMAN_CLOTHES.length]
+    });
+    f.human = true;
+    if (h.side === 'rider') W.ridersInMatch.push(h.riderId);
+    if (i > 0) f.brain = net.brainFor(h, f);
+    W.fighters.push(f);
+  });
+  const player = W.fighters[0];
   W.player = player;
-  W.fighters.push(player);
   controller.reset(Math.PI);
 
   if (config.mode === 'battle') {
     const total = config.players;
     const names = shuffle(W.rng, BOT_NAMES);
     const botCfgs = [];
-    for (let i = 1; i < total; i++) {
+    for (let i = humans.length; i < total; i++) {
       const kaijin = W.rng.next() < 0.3;
       const rider = W.rng.pick(data.riders);
       const k = data.kaijin[0];
@@ -107,7 +120,7 @@ export function createMatch({ data, config, camera, hud, controller, onEnd }) {
     enemies.spawnGates();
     enemies.spawnBoxes(W.rng, data.items.spawn.itemBoxes);
     W.zone = createZone(W, { short: config.short });
-    hud.notice('最後の1人になるまで戦え！');
+    W.announce('最後の1人になるまで戦え！');
   } else {
     setupTraining();
     hud.notice('トレーニング：T ダミー / Y アイテム補充 / H ゲージ満タン');
@@ -155,11 +168,9 @@ export function createMatch({ data, config, camera, hud, controller, onEnd }) {
       killer.stats.kills++;
       if (killer.kind === 'kaijin') killer.evolve += 50;
     }
-    hud.feed(killer ? `${killer.name} が ${f.name} を倒した` : `${f.name} が脱落した`);
-    if (f === player) {
-      spectate = killer?.isFighter && killer.alive ? killer : W.fighters.find(x => x.alive) ?? null;
-      hud.notice(`${f.stats.place}位で脱落…`);
-    }
+    W.feedAll(killer ? `${killer.name} が ${f.name} を倒した` : `${f.name} が脱落した`);
+    if (f === player) spectate = killer?.isFighter && killer.alive ? killer : W.fighters.find(x => x.alive) ?? null;
+    if (f.human) W.tell(f, `${f.stats.place}位で脱落…`);
     if (aliveCount() <= 1 && endTimer < 0) endTimer = 2.5;
   };
   W.onEnemyDown = (e, by) => {
@@ -169,7 +180,7 @@ export function createMatch({ data, config, camera, hud, controller, onEnd }) {
 
   function results() {
     const list = W.fighters.map(f => ({
-      name: f.name, isPlayer: f.isPlayer, alive: f.alive,
+      id: f.id, name: f.name, isPlayer: f.isPlayer, human: !!f.human, alive: f.alive,
       kind: f.kind === 'rider' ? f.rider.name : f.kaijin.name,
       place: f.alive ? (aliveCount() === 1 ? 1 : 0) : f.stats.place,
       kills: f.stats.kills, damage: Math.round(f.stats.damage), rescued: f.stats.rescued, absorbed: f.stats.absorbed,
@@ -182,7 +193,9 @@ export function createMatch({ data, config, camera, hud, controller, onEnd }) {
   function finish() {
     if (W.ended) return;
     W.ended = true;
-    onEnd(results());
+    const res = results();
+    net?.onEnd(res);
+    onEnd(res);
   }
 
   // 体どうしが重ならないように少し押し合う
@@ -263,6 +276,7 @@ export function createMatch({ data, config, camera, hud, controller, onEnd }) {
     if (area && area.id !== lastArea && player.alive) { lastArea = area.id; hud.notice(area.name); }
     hud.update(dt, W, player.alive ? player : (spectate ?? player), { area: area?.name, spectating: !player.alive && config.mode === 'battle', alive: aliveCount() });
 
+    net?.afterStep(W, dt);
     if (endTimer > 0) { endTimer -= dt; if (endTimer <= 0) finish(); }
   }
 
@@ -273,6 +287,15 @@ export function createMatch({ data, config, camera, hud, controller, onEnd }) {
       if (Array.isArray(m)) m.forEach(x => x?.dispose?.()); else m?.dispose?.();
     });
   }
+
+  // 通信が切れたプレイヤーはNPCが引き継ぐ
+  W.replaceWithBot = (id) => {
+    const f = W.fighters.find(x => x.id === id);
+    if (!f || f === player) return;
+    f.brain = createBot(W, f);
+    f.human = false;
+    W.feedAll(`${f.name} の通信が切れた（NPCが引き継ぎ）`);
+  };
 
   return { W, scene, step, dispose, results, finish };
 }

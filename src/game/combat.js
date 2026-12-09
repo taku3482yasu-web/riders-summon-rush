@@ -6,6 +6,7 @@ import { toon } from '../render/toon.js';
 
 const hex = (c) => (typeof c === 'string' ? parseInt(c.replace('#', ''), 16) : (c ?? 0xffffff));
 const P_GRAVITY = 20;
+let nextId = 1;
 
 export function createCombat() {
   return { projectiles: [], scheduled: [], deployables: [] };
@@ -35,6 +36,7 @@ export function dealHit(W, owner, target, hit) {
     if (W.hud && W.player && (owner === W.player || target === W.player)) {
       W.hud.damageNumber(new THREE.Vector3(target.pos.x, target.pos.y + (target.height ?? 2) + 0.3, target.pos.z), dealt, W.camera, target === W.player);
     }
+    W.netDamage?.(owner, target, dealt);
   }
   return dealt;
 }
@@ -75,9 +77,9 @@ export function fireProjectile(W, owner, o) {
   const sx = Math.sin(dir), sz = Math.cos(dir);
   const time = o.range / o.speed;
   const p = {
-    owner, x: from.pos.x + sx * 0.7, y: from.pos.y + 1.2, z: from.pos.z + sz * 0.7,
+    id: nextId++, owner, x: from.pos.x + sx * 0.7, y: from.pos.y + 1.2, z: from.pos.z + sz * 0.7,
     vx: sx * o.speed, vz: sz * o.speed, vy: o.gravity ? (P_GRAVITY * time) / 2 : 0,
-    gravity: !!o.gravity, life: time, explode: o.explode ?? 0, color: hex(o.color),
+    gravity: !!o.gravity, life: time, size: o.size ?? (o.explode ? 0.4 : 0.22), explode: o.explode ?? 0, color: hex(o.color),
     hit: { damage: o.damage, stun: o.stun, burn: o.burn, finisher: o.finisher, knock: o.explode ? 4 : 1 },
     mesh: W.effects.bullet(hex(o.color), o.size ?? (o.explode ? 0.4 : 0.22))
   };
@@ -208,16 +210,17 @@ export function executeMove(W, f, move, opts = {}) {
 }
 
 // ── 設置物（タレット・地雷・眷属） ──
-function addDeployable(W, owner, move, x, z, damage, color) {
+// 設置物の見た目（クライアントでも使う）
+export function deployMesh(kind, color) {
   const g = new THREE.Group();
   let height = 1;
-  if (move.deploy === 'turret') {
+  if (kind === 'turret') {
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 0.8, 10), toon(0x455a64));
     base.position.y = 0.4;
     const gun = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 0.8), toon(color));
     gun.position.set(0, 0.9, 0.3);
     g.add(base, gun);
-  } else if (move.deploy === 'mine') {
+  } else if (kind === 'mine') {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.15, 12), toon(color));
     m.position.y = 0.08;
     g.add(m);
@@ -229,10 +232,15 @@ function addDeployable(W, owner, move, x, z, damage, color) {
     horn.position.y = 0.9;
     g.add(body, horn);
   }
+  return { g, height };
+}
+
+function addDeployable(W, owner, move, x, z, damage, color) {
+  const { g, height } = deployMesh(move.deploy, color);
   g.position.set(x, owner.pos.y, z);
   W.scene.add(g);
   W.combat.deployables.push({
-    kind: move.deploy, owner, team: owner.team, pos: new THREE.Vector3(x, owner.pos.y, z), facing: owner.facing,
+    id: nextId++, kind: move.deploy, owner, team: owner.team, pos: new THREE.Vector3(x, owner.pos.y, z), facing: owner.facing,
     life: move.life ?? 10, cd: 0.6, armed: 1, damage, radius: move.radius ?? 3, color, mesh: g, height
   });
 }

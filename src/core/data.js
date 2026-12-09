@@ -1,6 +1,6 @@
 // ゲームの中身（JSON）を読み込み、書き間違いがないか確かめる
 
-const FILES = ['balance', 'stages', 'riders', 'moves', 'kaijin', 'items', 'enemies'];
+const FILES = ['balance', 'stages', 'riders', 'moves', 'kaijin', 'items', 'enemies', 'net'];
 
 async function loadJson(name) {
   const res = await fetch(`data/${name}.json`, { cache: 'no-store' });

@@ -11,11 +11,11 @@ const GATE_HP = 600;
 
 export function createEnemies(W) {
   const list = W.enemies;
-  let spawnTimer = 0;
+  let spawnTimer = 0, nextId = 1;
 
   function base(kind, team, x, z, hp, extra = {}) {
     const e = {
-      kind, team, pos: new THREE.Vector3(x, 0, z), radius: 0.5, height: 2, alive: true, hp, maxHp: hp,
+      id: nextId++, kind, team, pos: new THREE.Vector3(x, 0, z), radius: 0.5, height: 2, alive: true, hp, maxHp: hp,
       facing: Math.random() * Math.PI * 2, cd: 0, mobile: false, bar: createBar(), ...extra
     };
     W.scene.add(e.bar.group);
@@ -82,7 +82,7 @@ export function createEnemies(W) {
         }
         if (target && bd < def.range + target.radius && e.cd <= 0) {
           e.cd = def.attackInterval;
-          e.model.playAttack('swing');
+          e.model.playAttack('swing'); W.netAnimE?.(e, 'swing');
           meleeSwing(W, e, { damage: def.damage, range: def.range, angle: 110, knock: 2, color: 0xb388ff });
         }
       }
@@ -110,7 +110,7 @@ export function createEnemies(W) {
         W.items.drop(W.items.randomItem(W.rng, { better: true }), g.x + 2, g.z + 2);
         const riders = W.ridersInMatch?.length ? W.ridersInMatch : W.data.riders.map(r => r.id);
         W.items.drop(W.items.makeArmament(W.data.riderById[W.rng.pick(riders)]), g.x, g.z + 3);
-        W.hud?.feed(`${by?.name ?? '誰か'} がゲートを破壊した！`);
+        W.feedAll(`${by?.name ?? '誰か'} がゲートを破壊した！`);
       };
       e.update = () => {};
     }
@@ -158,7 +158,7 @@ export function createEnemies(W) {
         e.facing = Math.atan2(p.pos.x - e.pos.x, p.pos.z - e.pos.z);
         if (d < 2.4 && e.cd <= 0) {
           e.cd = W.balance.dummyAttackInterval;
-          model.playAttack('punchR');
+          model.playAttack('punchR'); W.netAnimE?.(e, 'punchR');
           meleeSwing(W, e, { damage: W.balance.dummyAttackDamage, range: 2.2, angle: 100, targets: [p], color: 0xff8a65 });
         }
       }

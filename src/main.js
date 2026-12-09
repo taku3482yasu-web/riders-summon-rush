@@ -1,4 +1,4 @@
-// ライダーズサモンラッシュ 試作フェーズ2：ロビー → バトル（NPC）/ トレーニング → 結果
+// ライダーズサモンラッシュ 試作フェーズ3：ロビー → バトル（NPC）/ トレーニング / オンライン（PeerJS・ホスト方式） → 結果
 import * as THREE from 'three';
 import { loadGameData } from './core/data.js';
 import { createInput } from './game/input.js';
@@ -6,15 +6,24 @@ import { createPlayerController } from './game/player.js';
 import { createMatch } from './game/match.js';
 import { createHud } from './ui/hud.js';
 import { createLobby } from './ui/lobby.js';
+import { createRoomUI } from './ui/roomui.js';
+import { hostRoom, joinRoom, fixProfile } from './net/room.js';
+import { createHostNet } from './net/hostnet.js';
+import { createClientView } from './net/clientview.js';
 
 const $ = (id) => document.getElementById(id);
+const showError = (text) => {
+  $('error').textContent = text;
+  $('error').classList.remove('hidden');
+  clearTimeout(showError.t);
+  showError.t = setTimeout(() => $('error').classList.add('hidden'), 5000);
+};
 
 let data;
 try {
   data = await loadGameData();
 } catch (err) {
-  $('error').textContent = `データを読み込めなかった：${err.message}`;
-  $('error').classList.remove('hidden');
+  showError(`データを読み込めなかった：${err.message}`);
   throw err;
 }
 
@@ -34,37 +43,156 @@ const input = createInput(renderer.domElement);
 const hud = createHud(data);
 const controller = createPlayerController({ camera, input, balance: data.balance });
 
-let match = null;
+let match = null;        // オフライン・ホストの試合
+let clientView = null;   // クライアントの画面
+let room = null;         // オンラインの部屋
 let lastConfig = null;
-let screen = 'lobby'; // lobby / play / results
+let screen = 'lobby';    // lobby / room / play / results
+const online = () => !!room;
+const isHost = () => room?.role === 'host';
+const myId = () => (isHost() ? 'p0' : room?.id);
+const profileOf = (cfg) => ({ name: cfg.name, side: cfg.side, riderId: cfg.riderId, kaijinId: cfg.kaijinId, skills: cfg.skills, finisher: cfg.finisher, kaijinFinisher: cfg.kaijinFinisher });
 
-const lobby = createLobby(data, (config) => startMatch(config));
-
-function startMatch(config) {
-  lastConfig = config;
-  if (match) match.dispose();
-  match = createMatch({ data, config, camera, hud, controller, onEnd: showResults });
-  window.__match = match; // 動作確認用
-  screen = 'play';
-  lobby.show(false);
-  $('results').classList.add('hidden');
-  hud.show(true);
-  input.start();
+function hideScreens() {
+  for (const id of ['lobby', 'room', 'results', 'overlay']) $(id).classList.add('hidden');
+}
+function stopGame() {
+  if (match) { match.dispose(); match = null; }
+  if (clientView) { clientView.dispose(); clientView = null; }
 }
 
+// ── ロビー ──
+const lobby = createLobby(data, {
+  onStart: (config) => startOffline(config),
+  onHost: async (cfg) => {
+    lobby.setBusy(true, '部屋を作っています…');
+    try {
+      room = await hostRoom({
+        net: data.net, profile: profileOf(cfg),
+        settings: { players: cfg.players, difficulty: cfg.difficulty, short: cfg.short },
+        onChange: (r) => { if (screen === 'room') roomUI.render(r, 'p0'); },
+        onError: showError
+      });
+      lobby.setBusy(false);
+      lobby.setInRoom(true);
+      showRoom();
+    } catch (e) { lobby.setBusy(false, ''); showError(e.message); }
+  },
+  onJoin: async (cfg, code) => {
+    lobby.setBusy(true, `部屋 ${code} につないでいます…`);
+    try {
+      room = await joinRoom({
+        net: data.net, code, profile: profileOf(cfg),
+        onChange: (r) => { if (screen === 'room') roomUI.render(r, r.id); },
+        onMessage: clientMessage,
+        onError: showError,
+        onClosed: (why) => { showError(why); leaveOnline(); }
+      });
+      lobby.setBusy(false);
+      lobby.setInRoom(true);
+      showRoom();
+    } catch (e) { lobby.setBusy(false, ''); showError(e.message); room = null; }
+  },
+  onBackRoom: (cfg) => { room?.setProfile(profileOf(cfg)); showRoom(); }
+});
+
+// ── 部屋 ──
+const roomUI = createRoomUI(data, {
+  onStart: () => startOnlineHost(),
+  onSettings: (s) => room?.setSettings(s),
+  onLeave: () => leaveOnline(),
+  onChar: () => { screen = 'lobby'; hideScreens(); lobby.show(true); }
+});
+
+function showRoom() {
+  if (!room) return;
+  screen = 'room';
+  hideScreens();
+  hud.show(false);
+  roomUI.render(room, myId());
+  roomUI.show(true);
+}
+
+function leaveOnline() {
+  if (room) { room.close(); room = null; }
+  stopGame();
+  lobby.setInRoom(false);
+  toLobby();
+}
+
+// ── 試合を始める ──
+function enterPlay(needClick) {
+  screen = 'play';
+  hideScreens();
+  hud.show(true);
+  if (needClick) {
+    $('pause-title').textContent = '試合開始！';
+    $('pause-sub').textContent = 'クリックして操作を始めよう';
+    $('quit-btn').textContent = '部屋を出る';
+    $('overlay').classList.remove('hidden');
+  } else input.start();
+}
+
+function startOffline(config) {
+  lastConfig = config;
+  stopGame();
+  match = createMatch({ data, config, camera, hud, controller, onEnd: showResults });
+  window.__match = match; // 動作確認用
+  enterPlay(false);
+}
+
+function startOnlineHost() {
+  if (!isHost()) return;
+  const humans = room.members.map(m => ({ id: m.id, ...fixProfile(data, m.profile) }));
+  const s = room.settings;
+  const config = { mode: 'battle', players: Math.max(s.players, humans.length), difficulty: s.difficulty, short: s.short, humans, name: humans[0].name };
+  lastConfig = config;
+  stopGame();
+  room.started = true;
+  const net = createHostNet({ room, net: data.net, humans });
+  match = createMatch({ data, config, camera, hud, controller, onEnd: showResults, net });
+  window.__match = match;
+  const roster = match.W.fighters.map(f => ({
+    id: f.id, name: f.name, kind: f.kind, riderId: f.rider?.id, kaijinId: f.kaijin?.id, clothes: f.clothes, loadout: f.loadout, human: !!f.human
+  }));
+  room.broadcast({ t: 'start', roster });
+  enterPlay(false);
+}
+
+function clientMessage(msg) {
+  if (msg.t === 'start') {
+    stopGame();
+    clientView = createClientView({ data, start: msg, myId: room.id, camera, hud, controller, room, net: data.net, onLeave: () => leaveOnline() });
+    window.__client = clientView;
+    controller.reset(Math.PI);
+    enterPlay(true);
+  } else if (msg.t === 'tick') {
+    clientView?.applyTick(msg);
+  } else if (msg.t === 'end') {
+    const res = msg.res;
+    res.list.forEach(r => { r.isPlayer = r.id === room.id; });
+    res.player = res.list.find(r => r.isPlayer) ?? { place: 0, kills: 0, rescued: 0, absorbed: 0 };
+    showResults(res);
+  }
+}
+
+// ── 結果 ──
 function showResults(res) {
   screen = 'results';
   if (document.pointerLockElement) document.exitPointerLock();
   input.state.active = false;
-  $('overlay').classList.add('hidden');
+  hideScreens();
   $('fallback-hint').classList.add('hidden');
   const p = res.player;
   const won = p.place === 1;
   $('res-title').textContent = won ? '優勝！ サモンラッシュ制覇！' : (p.place ? `${p.place}位` : '途中で終了');
   $('res-sub').textContent = `試合時間 ${Math.floor(res.time / 60)}分${Math.floor(res.time % 60)}秒　撃破 ${p.kills}　救助 ${p.rescued}　吸収 ${p.absorbed}`;
-  const rows = res.list.map(r => `<tr class="${r.isPlayer ? 'me' : ''}"><td>${r.place ? r.place + '位' : '生存'}</td><td>${escapeHtml(r.name)}</td><td>${r.kind}</td><td>${r.kills}</td><td>${r.damage}</td><td>${r.rescued}</td><td>${r.absorbed}</td></tr>`).join('');
+  const rows = res.list.map(r => `<tr class="${r.isPlayer ? 'me' : ''}"><td>${r.place ? r.place + '位' : '生存'}</td><td>${escapeHtml(r.name)}${r.human ? '' : ' <small>NPC</small>'}</td><td>${escapeHtml(r.kind)}</td><td>${r.kills}</td><td>${r.damage}</td><td>${r.rescued}</td><td>${r.absorbed}</td></tr>`).join('');
   $('res-table').innerHTML = `<tr><th>順位</th><th>名前</th><th>キャラ</th><th>撃破</th><th>ダメージ</th><th>救助</th><th>吸収</th></tr>${rows}`;
+  $('again-btn').textContent = online() ? '部屋に戻る' : 'もう一度';
+  $('lobby-btn').textContent = online() ? '部屋を出る' : 'ロビーへ';
   $('results').classList.remove('hidden');
+  if (isHost()) room.publish();
 }
 const escapeHtml = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -72,22 +200,30 @@ function toLobby() {
   screen = 'lobby';
   if (document.pointerLockElement) document.exitPointerLock();
   input.state.active = false;
-  $('overlay').classList.add('hidden');
-  $('results').classList.add('hidden');
+  hideScreens();
   hud.show(false);
   lobby.show(true);
 }
 
-// 一時停止
+// ── ボタン ──
 $('resume-btn').addEventListener('click', () => input.start());
-$('quit-btn').addEventListener('click', () => { if (match) match.finish(); toLobby(); });
-$('again-btn').addEventListener('click', () => startMatch(lastConfig));
-$('lobby-btn').addEventListener('click', toLobby);
+$('quit-btn').addEventListener('click', () => {
+  if (online() && !isHost()) { leaveOnline(); return; }
+  if (match) match.finish();
+  if (!online()) toLobby();
+});
+$('again-btn').addEventListener('click', () => {
+  if (online()) { stopGame(); showRoom(); }
+  else startOffline(lastConfig);
+});
+$('lobby-btn').addEventListener('click', () => { if (online()) leaveOnline(); else { stopGame(); toLobby(); } });
 renderer.domElement.addEventListener('click', () => { if (screen === 'play' && !input.state.active) input.start(); });
 input.state.onActiveChange = (active) => {
   if (screen !== 'play') return;
   $('overlay').classList.toggle('hidden', active);
-  $('pause-sub').textContent = lastConfig?.mode === 'battle' ? 'NPCも止まっているぜ' : 'トレーニング中';
+  $('pause-title').textContent = '一時停止';
+  $('pause-sub').textContent = online() ? 'オンライン中は試合が止まらないので注意！' : (lastConfig?.mode === 'battle' ? 'NPCも止まっているぜ' : 'トレーニング中');
+  $('quit-btn').textContent = online() ? (isHost() ? '試合を終わらせる（全員）' : '部屋を出る') : 'ロビーへ戻る';
   $('fallback-hint').classList.toggle('hidden', !(active && input.state.fallback));
 };
 
@@ -95,8 +231,12 @@ input.state.onActiveChange = (active) => {
 const clock = new THREE.Clock();
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
-  if (match && screen === 'play' && input.state.active) match.step(dt, input);
-  if (match) renderer.render(match.scene, camera);
+  if (screen === 'play') {
+    if (clientView) clientView.update(dt, input);
+    else if (match && (input.state.active || isHost())) match.step(dt, input);
+  }
+  const scene = clientView?.scene ?? match?.scene;
+  if (scene) renderer.render(scene, camera);
   input.endFrame();
   requestAnimationFrame(frame);
 }

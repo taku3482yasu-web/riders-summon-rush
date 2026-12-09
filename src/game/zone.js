@@ -42,8 +42,8 @@ export function createZone(W, { short = false } = {}) {
     mesh.scale.set(state.radius, 1, state.radius);
 
     for (const [i, s] of stages.entries()) {
-      if (!warned.has(i) && elapsed >= s.at - warnBefore) { warned.add(i); W.hud?.notice(`まもなく安全エリアが縮む（あと${Math.round(warnBefore)}秒）`); }
-      if (!started.has(i) && elapsed >= s.at) { started.add(i); W.hud?.notice('安全エリアが縮みはじめた！'); }
+      if (!warned.has(i) && elapsed >= s.at - warnBefore) { warned.add(i); W.announce(`まもなく安全エリアが縮む（あと${Math.round(warnBefore)}秒）`); }
+      if (!started.has(i) && elapsed >= s.at) { started.add(i); W.announce('安全エリアが縮みはじめた！'); }
     }
 
     tick -= dt;

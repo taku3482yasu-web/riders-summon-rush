@@ -28,11 +28,14 @@ export function createFighter(W, cfg) {
   const bar = cfg.isPlayer ? null : createBar();
   if (bar) W.scene.add(bar.group);
 
+  // アニメーション（オンラインではクライアントにも知らせる）
+  const anim = (k, a) => { model[k](a); W.netAnim?.(f, k, a); };
+
   const firstStage = kaijin?.stages[0];
   const f = {
     isFighter: true,
     id: cfg.id, name: cfg.name, isPlayer: !!cfg.isPlayer, kind: cfg.kind, rider, kaijin,
-    team: cfg.id, difficulty: cfg.difficulty ?? 'normal',
+    team: cfg.id, clothes: cfg.clothes, difficulty: cfg.difficulty ?? 'normal',
     pos: new THREE.Vector3(cfg.spawn.x, 0, cfg.spawn.z), velY: 0, onGround: true,
     facing: cfg.facing ?? 0, radius: 0.5, height: 2,
     mode: isRider ? 'human' : 'kaijin', alive: true,
@@ -97,7 +100,7 @@ export function createFighter(W, cfg) {
       if (f.supports.length < 3) { f.supports.push(item); f.sIdx = f.supports.length - 1; }
       else { dropOld(f.supports[f.sIdx]); f.supports[f.sIdx] = item; }
     } else return false;
-    if (f.isPlayer) W.hud?.notice(`${item.name} を手に入れた`);
+    W.tell(f, `${item.name} を手に入れた`);
     return true;
   };
   f.dropAll = () => {
@@ -121,7 +124,7 @@ export function createFighter(W, cfg) {
       if (a.t < 0.5 || a.t > a.dur - 0.3) return 0; // 変身の始めと終わりは無敵
       f.action = null;                               // 途中で攻撃されると中断（カプセルは残る）
       f.cd.transform = 1.5;
-      if (f.isPlayer) W.hud?.notice('変身を中断された！');
+      W.tell(f, '変身を中断された！');
     }
     if (a?.type === 'evolve') return 0;
 
@@ -142,7 +145,7 @@ export function createFighter(W, cfg) {
       f.pos.x += (dx / d) * hit.knock * 0.3; f.pos.z += (dz / d) * hit.knock * 0.3;
     }
     if (a?.type === 'absorb') { f.action = null; f.absorbProgress = 0; }
-    model.playHurt();
+    anim('playHurt');
     if (res.broke) detransform();
     if (res.died) die(hit.from);
     return res.dealt;
@@ -156,7 +159,7 @@ export function createFighter(W, cfg) {
     f.cd.transform = balance.retransformCooldown;
     f.buffs = f.buffs.filter(b => b.keepOnDetransform);
     W.effects.ring(f.pos.x, f.pos.z, 2.5, 0xffffff);
-    if (f.isPlayer) W.hud?.notice('変身が解けた！ 生身だと危ないぞ');
+    W.tell(f, '変身が解けた！ 生身だと危ないぞ');
     W.onDetransform?.(f);
   }
 
@@ -181,9 +184,9 @@ export function createFighter(W, cfg) {
       : rider.forms.find(x => x.id === source.formId);
     if (!form) return false;
     f.action = { type: 'transform', t: 0, dur: balance.transformTime, source, form };
-    model.playPose(balance.transformTime);
+    anim('playPose', balance.transformTime);
     W.effects.crest(f, hex(form.look.color), balance.transformTime);
-    if (f.isPlayer) W.hud?.notice(`変身！ ${form.name}`);
+    W.tell(f, `変身！ ${form.name}`);
     return true;
   }
   function finishTransform(a) {
@@ -222,7 +225,7 @@ export function createFighter(W, cfg) {
     f.armor = Math.max(1, Math.round(f.armorMax * ratio));
     f.cd.formChange = balance.formChangeCooldown;
     W.effects.pillar(f.pos.x, f.pos.y, f.pos.z, hex(a.form.look.color));
-    if (f.isPlayer) W.hud?.notice(`フォームチェンジ！ ${a.form.name}`);
+    W.tell(f, `フォームチェンジ！ ${a.form.name}`);
   }
   function finishEvolve() {
     const oldMax = f.maxHp;
@@ -231,7 +234,7 @@ export function createFighter(W, cfg) {
     f.maxHp = R.kaijinHpMax(kaijin, f.stage());
     f.hp = Math.min(f.maxHp, f.hp + (f.maxHp - oldMax));
     W.effects.pillar(f.pos.x, f.pos.y, f.pos.z, hex(kaijin.color));
-    if (f.isPlayer) W.hud?.notice(`進化！ ${f.stage().name}`);
+    W.tell(f, `進化！ ${f.stage().name}`);
   }
 
   // ── 吸収（怪人）・救助と拾う（ライダー） ──
@@ -267,7 +270,7 @@ export function createFighter(W, cfg) {
       f.stats.absorbed++;
       if (t.isCitizen) W.citizens.remove(t); else W.items.take(t);
       W.effects.ring(f.pos.x, f.pos.z, 2.2, 0xe040fb);
-      if (f.isPlayer) W.hud?.notice(`吸収！ 新しい技：${data.moveById[f.absorbSkill].name}（X）`);
+      W.tell(f, `吸収！ 新しい技：${data.moveById[f.absorbSkill].name}（X）`);
       f.absorbTarget = null; f.absorbProgress = 0; f.action = null;
     }
   }
@@ -286,14 +289,14 @@ export function createFighter(W, cfg) {
     if (!isRider) { // 怪人の爪
       const st = f.stage();
       meleeSwing(W, f, { damage: 14 * f.attackMult(), range: 2.2 * st.scale, angle: 110, knock: 1.5, color: hex(kaijin.color) });
-      model.playAttack('swing');
+      anim('playAttack', 'swing');
       f.cd.attack = 0.5;
       return;
     }
     if (w && (w.kind === 'melee' || w.type === 'armament')) {
       const g = data.items.grades[w.grade]?.mult ?? 1;
       meleeSwing(W, f, { damage: w.damage * g * f.attackMult(), range: w.range, angle: w.angle, knock: w.knock ?? 2, color: hex(w.color ?? '#ffffff') });
-      model.playAttack('swing');
+      anim('playAttack', 'swing');
       f.cd.attack = w.cooldown;
       return;
     }
@@ -304,15 +307,15 @@ export function createFighter(W, cfg) {
         const off = pellets > 1 ? ((i / (pellets - 1)) - 0.5) * (w.spread * Math.PI / 180) : 0;
         fireProjectile(W, f, { damage: w.damage * g * f.attackMult(), speed: w.speed, range: w.range, angleOffset: off, color: 0xfff59d, size: 0.15 });
       }
-      model.playAttack('punchR');
+      anim('playAttack', 'punchR');
       f.cd.attack = w.cooldown;
       w.ammo--;
-      if (w.ammo <= 0) { f.weapons[f.wIdx] = null; if (f.isPlayer) W.hud?.notice(`${w.name} の弾切れ`); }
+      if (w.ammo <= 0) { f.weapons[f.wIdx] = null; W.tell(f, `${w.name} の弾切れ`); }
       return;
     }
     if (f.mode === 'rider') { // フォームの武器
       meleeSwing(W, f, { damage: balance.riderWeaponDamage * f.attackMult(), range: 2.8, angle: 110, knock: 2, color: hex(f.form.look.accent) });
-      model.playAttack('swing');
+      anim('playAttack', 'swing');
       f.cd.attack = 0.4;
       return;
     }
@@ -320,7 +323,7 @@ export function createFighter(W, cfg) {
     const kinds = ['punchR', 'punchL', 'kick'];
     const kind = kinds[f.combo % 3];
     meleeSwing(W, f, { damage: kind === 'kick' ? balance.comboFinisherDamage : balance.punchDamage, range: balance.punchRange, angle: 90, knock: kind === 'kick' ? 4 : 1.2, color: 0xffffff, quiet: true });
-    model.playAttack(kind);
+    anim('playAttack', kind);
     f.combo++; f.comboTimer = 0.8;
     f.cd.attack = balance.punchCooldown;
   }
@@ -330,7 +333,7 @@ export function createFighter(W, cfg) {
     if (!move) return false;
     executeMove(W, f, move, opts);
     if (cdKey) f.cd[cdKey] = move.cooldown ?? 10;
-    model.playAttack(move.kick ? 'kick' : (move.shape === 'projectile' || move.shape === 'beam' ? 'punchR' : 'swing'));
+    anim('playAttack', move.kick ? 'kick' : (move.shape === 'projectile' || move.shape === 'beam' ? 'punchR' : 'swing'));
     return true;
   }
 
@@ -408,29 +411,29 @@ export function createFighter(W, cfg) {
           f.gauge = 0;
           f.invulnUntil = W.time + 0.4;
           useMove(f.finisherId(), null, { finisher: true, bonus: f.form?.tier === 'alt' ? 1.15 : 1 });
-          if (f.isPlayer) W.hud?.notice(`必殺技！ ${data.moveById[f.finisherId()]?.name ?? ''}`);
+          W.tell(f, `必殺技！ ${data.moveById[f.finisherId()]?.name ?? ''}`);
         }
       }
 
       // F：変身（生身のとき）
       if (isRider && ctrl.transform && f.mode === 'human' && !busy) {
-        if (f.cd.transform > 0) { if (f.isPlayer) W.hud?.notice(`変身できるまで あと${Math.ceil(f.cd.transform)}秒`); }
+        if (f.cd.transform > 0) { W.tell(f, `変身できるまで あと${Math.ceil(f.cd.transform)}秒`); }
         else {
           const w = f.weapon();
           const cap = f.capsules[f.cIdx];
           if (R.isArmamentFor(rider.id, w)) startTransform(w);
           else if (R.canUseCapsule(rider.id, cap)) startTransform(cap);
-          else if (f.isPlayer) W.hud?.notice(f.capsules.length ? 'このカプセルは自分のベルトに合わない' : 'カプセルを持っていない');
+          else W.tell(f, f.capsules.length ? 'このカプセルは自分のベルトに合わない' : 'カプセルを持っていない');
         }
       }
       // R：フォームチェンジ
       if (isRider && ctrl.formChange && f.mode === 'rider' && !busy) {
-        if (f.cd.formChange > 0) { if (f.isPlayer) W.hud?.notice(`フォームチェンジまで あと${Math.ceil(f.cd.formChange)}秒`); }
+        if (f.cd.formChange > 0) { W.tell(f, `フォームチェンジまで あと${Math.ceil(f.cd.formChange)}秒`); }
         else {
           const w = f.weapon(), cap = f.capsules[f.cIdx];
           const ok = (R.isArmamentFor(rider.id, w) && f.form.tier !== 'enhanced' && startFormChange(w))
             || (R.canUseCapsule(rider.id, cap) && startFormChange(cap));
-          if (!ok && f.isPlayer) W.hud?.notice('チェンジに使えるカプセルがない');
+          if (!ok) W.tell(f, 'チェンジに使えるカプセルがない');
         }
       }
       // G：拾う・救助（ライダー） / 長押しで吸収（怪人）

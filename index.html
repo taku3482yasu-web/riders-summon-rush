@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ライダーズサモンラッシュ（試作 フェーズ2）</title>
-  <meta name="claude:search" content="ライダーズサモンラッシュの試作フェーズ2。サモンドライバーとカプセルで変身するライダー3人と吸収で進化する怪人で戦う、トゥーン調3Dのバトルロイヤル。NPCとのソロバトル、縮む安全エリア、ゲート、一般人の救助、トレーニングモード。">
+  <title>ライダーズサモンラッシュ（試作 フェーズ3）</title>
+  <meta name="claude:search" content="ライダーズサモンラッシュの試作フェーズ3。部屋コードで友だちとつなぐオンライン対戦（PeerJS、ホスト方式、足りない分はNPC）。サモンドライバーとカプセルで変身するライダー3人と吸収で進化する怪人で戦う、トゥーン調3Dのバトルロイヤル。NPCとのソロバトル、縮む安全エリア、ゲート、一般人の救助、トレーニングモード。">
   <link rel="stylesheet" href="style.css">
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
@@ -73,7 +73,7 @@
   <div id="lobby" class="screen">
     <div class="card wide">
       <h1>ライダーズサモンラッシュ</h1>
-      <p class="sub">試作 フェーズ2：変身・怪人・NPCバトル</p>
+      <p class="sub">試作 フェーズ3：オンライン対戦（PeerJS）</p>
 
       <div class="row">
         <div class="field"><div class="label">モード</div><div class="seg" id="sel-mode"></div></div>
@@ -103,6 +103,14 @@
         <div class="field"><div class="label">試合の長さ</div><div class="seg" id="sel-length"></div></div>
       </div>
 
+      <div id="online-box" class="hidden">
+        <div id="online-new" class="row">
+          <div class="field"><div class="label">部屋を作る（あなたがホスト）</div><button id="btn-host" class="sub-btn">部屋を作る</button></div>
+          <div class="field"><div class="label">部屋に入る（コードを入力）</div><div class="joinrow"><input id="in-code" maxlength="8" placeholder="例：K7QX2"><button id="btn-join" class="sub-btn">入る</button></div></div>
+        </div>
+        <button id="btn-back-room" class="sub-btn hidden">このキャラで部屋に戻る</button>
+        <div id="online-msg" class="small"></div>
+      </div>
       <button id="start-btn">出撃！</button>
       <details class="keys">
         <summary>操作方法</summary>
@@ -124,10 +132,29 @@
     </div>
   </div>
 
+  <!-- オンラインの部屋 -->
+  <div id="room" class="screen hidden">
+    <div class="card wide">
+      <h1>オンライン部屋</h1>
+      <p class="sub" id="room-sub"></p>
+      <div class="code" id="room-code"></div>
+      <div class="label">参加者（足りない分はNPCが入る）</div>
+      <div id="room-members"></div>
+      <div class="row" id="room-host-opts">
+        <div class="field"><div class="label">人数（プレイヤー＋NPC）</div><div class="seg" id="room-players"></div></div>
+        <div class="field"><div class="label">NPCの強さ</div><div class="seg" id="room-diff"></div></div>
+        <div class="field"><div class="label">試合の長さ</div><div class="seg" id="room-length"></div></div>
+      </div>
+      <div id="room-settings" class="desc"></div>
+      <button id="room-start">試合開始！</button>
+      <p><button id="room-char" class="ghost">キャラ・技を変える</button>　<button id="room-leave" class="ghost">部屋を出る</button></p>
+    </div>
+  </div>
+
   <!-- 一時停止 -->
   <div id="overlay" class="screen hidden">
     <div class="card">
-      <h1>一時停止</h1>
+      <h1 id="pause-title">一時停止</h1>
       <p class="sub" id="pause-sub"></p>
       <button id="resume-btn">クリックして再開</button>
       <p><button id="quit-btn" class="ghost">ロビーへ戻る</button></p>

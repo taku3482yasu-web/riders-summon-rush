@@ -92,3 +92,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0e1420; fon
 .tablewrap th { color: #9fb3d1; font-weight: 600; }
 .tablewrap tr.me { background: rgba(255,213,79,0.15); }
 #error { position: fixed; left: 50%; top: 20px; transform: translateX(-50%); background: #b71c1c; padding: 10px 16px; border-radius: 8px; z-index: 10; }
+.sub-btn { font-size: 14px !important; padding: 9px 18px !important; }
+.joinrow { display: flex; gap: 6px; }
+#in-code { background: #1d2a42; border: 1px solid #34486d; color: #fff; border-radius: 8px; padding: 7px 10px; font-size: 16px; letter-spacing: 3px; width: 140px; text-transform: uppercase; font-family: inherit; }
+#online-box { margin-top: 8px; }
+.code { font-size: 40px; font-weight: 800; letter-spacing: 8px; text-align: center; color: #ffd54f; margin: 4px 0 12px; }
+.member { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; border-bottom: 1px solid #22314c; font-size: 14px; }
+.member.me { background: rgba(255,213,79,0.12); }
+.member small { color: #9fb3d1; }
+#room-members { margin-bottom: 12px; }
