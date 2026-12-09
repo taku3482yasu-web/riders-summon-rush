@@ -8,7 +8,7 @@ import { groundHeightAt, resolveWalls, clampToMap } from '../core/physics.js';
 import { createCharacter } from '../render/character.js';
 import { createBar } from '../render/bars.js';
 import * as R from '../core/rules.js';
-import { executeMove, meleeSwing, fireProjectile, dealHit, hostilesOf } from './combat.js';
+import { executeMove, meleeSwing, fireProjectile, dealHit, hostilesOf, autoFireAt, inSmoke } from './combat.js';
 
 const ACTION_BLOCKS_MOVE = { transform: true, formChange: true, evolve: true, absorb: true };
 const hex = (c) => (typeof c === 'string' ? parseInt(c.replace('#', ''), 16) : c);
@@ -47,6 +47,8 @@ export function createFighter(W, cfg) {
     loadout: cfg.loadout,
     weapons: [null, null], wIdx: 0, capsules: [], cIdx: 0, supports: [], sIdx: 0,
     buffs: [], stunUntil: 0, burnUntil: 0, burnTick: 0, invulnUntil: 0,
+    frozenUntil: 0, blindUntil: 0, healBlockUntil: 0, invertUntil: 0, slipUntil: 0, slipVel: { x: 0, z: 0 },
+    history: [], historyTimer: 0, regenTimer: 0,
     forced: null, action: null,
     cd: { attack: 0, s0: 0, s1: 0, s2: 0, special: 0, transform: 0, formChange: 0 },
     combo: 0, comboTimer: 0,
@@ -61,13 +63,16 @@ export function createFighter(W, cfg) {
     let m = 1;
     if (f.mode === 'rider' && f.form) m = rider.stats.attack * f.form.stats.attack;
     else if (!isRider) m = kaijin.roleStats.attack * (1 + 0.08 * (f.step - 1));
+    const berserk = R.buffValue(f.buffs, 'berserk', W.time); // HPが減るほど強くなる
+    if (berserk) m *= 1 + (berserk - 1) * (1 - f.healthRatio());
     return m * R.combinedMult(f.buffs, 'attack', W.time);
   };
+  f.healthRatio = () => (f.mode === 'rider' ? f.armor / Math.max(1, f.armorMax) : f.hp / Math.max(1, f.maxHp));
   f.speed = () => {
     let s = balance.moveSpeed;
     if (f.mode === 'rider' && f.form) s += balance.riderSpeedBonus + rider.stats.speed + f.form.stats.speed;
     if (!isRider) s = kaijin.stages[f.step - 1].speed + kaijin.roleStats.speed;
-    return Math.max(2, s) * R.combinedMult(f.buffs, 'speed', W.time);
+    return Math.max(2, s) * R.combinedMult(f.buffs, 'speed', W.time, balance.status?.slowMin ?? 0.3);
   };
   f.stage = () => kaijin?.stages[f.step - 1];
   f.skillIds = () => {
@@ -84,6 +89,21 @@ export function createFighter(W, cfg) {
   f.transformed = () => f.mode === 'rider' || f.mode === 'kaijin';
   f.weapon = () => f.weapons[f.wIdx];
   f.hasBuff = (key) => f.buffs.some(b => b.until > W.time && b[key]);
+  f.isBlind = () => W.time < f.blindUntil;
+  f.isFrozen = () => W.time < f.frozenUntil;
+  f.isFlying = () => f.hasBuff('flight') || f.hasBuff('hover');
+  // 遅くする（重ねても一番強いものだけ。変身が解けても残る）
+  f.applySlow = (slow, time) => {
+    if (!slow) return;
+    f.buffs.push({ until: W.time + time, mult: { speed: 1 - slow }, isSlow: true, keepOnDetransform: true });
+  };
+  // viewer から見えないか（姿を消している・煙の中）
+  f.hiddenFrom = (viewer) => {
+    if (!viewer || viewer === f) return false;
+    const d = Math.hypot(viewer.pos.x - f.pos.x, viewer.pos.z - f.pos.z);
+    if (f.hasBuff('stealth') && d > (balance.stealth?.visibleDistance ?? 4)) return true;
+    return d > 4 && inSmoke(W, f.pos.x, f.pos.z);
+  };
 
   // ── 持ち物 ──
   f.give = (item) => {
@@ -112,6 +132,7 @@ export function createFighter(W, cfg) {
     f.weapons = [null, null]; f.capsules = []; f.supports = [];
   };
   f.heal = (amount) => {
+    if (W.time < f.healBlockUntil) return; // 回復できない
     if (f.mode === 'rider') f.armor = Math.min(f.armorMax, f.armor + amount);
     else f.hp = Math.min(f.maxHp, f.hp + amount);
   };
@@ -127,8 +148,18 @@ export function createFighter(W, cfg) {
       W.tell(f, '変身を中断された！');
     }
     if (a?.type === 'evolve') return 0;
+    if (f.hasBuff('invulnerable')) return 0;
+    // 次の攻撃を何回まで無効にする（星屑の盾・残像）
+    const guard = hit.damage > 0 && f.buffs.find(b => b.until > W.time && b.hitsLeft > 0);
+    if (guard) {
+      guard.hitsLeft--;
+      if (guard.hitsLeft <= 0) guard.until = 0;
+      W.effects.ring(f.pos.x, f.pos.z, 1.4, hex(guard.color ?? '#ffffff'), 0.3);
+      return 0;
+    }
 
     let amount = hit.damage * R.combinedMult(f.buffs, 'defense', W.time);
+    if (hit.projectile) amount *= R.buffValue(f.buffs, 'projDefense', W.time) ?? 1;
     // 避雷などのカウンター
     const counter = f.buffs.find(b => b.until > W.time && b.counter);
     if (counter && hit.from && !hit.counter && hit.from.alive) {
@@ -138,18 +169,51 @@ export function createFighter(W, cfg) {
     const res = R.applyDamage(f, amount);
     if (hit.from) { f.lastHitBy = hit.from; f.lastHitAt = W.time; }
     R.addGauge(f, balance, res.dealt * balance.finisherGauge.taken);
-    if (hit.stun) f.stunUntil = Math.max(f.stunUntil, W.time + hit.stun);
-    if (hit.burn) f.burnUntil = Math.max(f.burnUntil, W.time + hit.burn);
-    if (hit.knock && hit.from) {
-      const dx = f.pos.x - hit.from.pos.x, dz = f.pos.z - hit.from.pos.z, d = Math.hypot(dx, dz) || 1;
-      f.pos.x += (dx / d) * hit.knock * 0.3; f.pos.z += (dz / d) * hit.knock * 0.3;
-    }
+    applyStatus(hit);
     if (a?.type === 'absorb') { f.action = null; f.absorbProgress = 0; }
     anim('playHurt');
     if (res.broke) detransform();
     if (res.died) die(hit.from);
     return res.dealt;
   };
+
+  // 当たったときの効果（指示書 4-2）。ひるまない（superArmor）ときは止める・飛ばす効果を受けない
+  function applyStatus(hit) {
+    const now = W.time, st = balance.status ?? {};
+    const armored = f.hasBuff('superArmor');
+    if (!armored) {
+      if (hit.stun) f.stunUntil = Math.max(f.stunUntil, now + hit.stun);
+      if (hit.freeze) {
+        const t = Math.min(hit.freeze, st.freezeMax ?? 3);
+        f.stunUntil = Math.max(f.stunUntil, now + t);
+        f.frozenUntil = Math.max(f.frozenUntil, now + t);
+      }
+      if (hit.knockup) {
+        f.velY = Math.max(f.velY, (balance.gravity * (st.knockupGravity ?? 1) * hit.knockup) / 2);
+        f.onGround = false;
+        f.stunUntil = Math.max(f.stunUntil, now + hit.knockup);
+      }
+      if (hit.knock && hit.from) {
+        const dx = f.pos.x - hit.from.pos.x, dz = f.pos.z - hit.from.pos.z, d = Math.hypot(dx, dz) || 1;
+        f.pos.x += (dx / d) * hit.knock * 0.3; f.pos.z += (dz / d) * hit.knock * 0.3;
+      }
+      if (hit.pull) {
+        const c = hit.pullFrom ?? hit.from?.pos;
+        if (c) {
+          const dx = c.x - f.pos.x, dz = c.z - f.pos.z, d = Math.hypot(dx, dz);
+          const m = Math.min(hit.pull, Math.max(0, d - 1));
+          if (d > 0.01) { f.pos.x += (dx / d) * m; f.pos.z += (dz / d) * m; resolveWalls(f.pos, f.pos.y, W.stage.boxes); }
+        }
+      }
+    }
+    if (hit.burn) f.burnUntil = Math.max(f.burnUntil, now + hit.burn);
+    if (hit.slow) f.applySlow(hit.slow, hit.slowTime ?? 2);
+    if (hit.blind) f.blindUntil = Math.max(f.blindUntil, now + hit.blind);
+    if (hit.healBlock) f.healBlockUntil = Math.max(f.healBlockUntil, now + hit.healBlock);
+    if (hit.invert) f.invertUntil = Math.max(f.invertUntil, now + hit.invert);
+    if (hit.weaken) f.buffs.push({ until: now + (hit.weaken.time ?? 5), mult: { attack: hit.weaken.attack ?? 0.75 }, keepOnDetransform: true });
+    if (hit.cdUp) for (const k of ['s0', 's1', 's2', 'special']) f.cd[k] += hit.cdUp;
+  }
 
   function detransform() {
     f.mode = 'human';
@@ -284,7 +348,18 @@ export function createFighter(W, cfg) {
   }
 
   // ── 攻撃 ──
+  // 攻撃すると解ける隠れ身
+  function breakStealth() {
+    if (f.buffs.some(b => b.stealth && b.breakOnAttack)) f.buffs = f.buffs.filter(b => !(b.stealth && b.breakOnAttack));
+  }
+
   function basicAttack() {
+    breakStealth();
+    basicAttackInner();
+    const atk = R.buffValue(f.buffs, 'atkSpeed', W.time); // 左クリックの間隔を短く
+    if (atk) f.cd.attack /= atk;
+  }
+  function basicAttackInner() {
     const w = f.weapon();
     if (!isRider) { // 怪人の爪
       const st = f.stage();
@@ -331,6 +406,7 @@ export function createFighter(W, cfg) {
   function useMove(id, cdKey, opts = {}) {
     const move = data.moveById[id];
     if (!move) return false;
+    if (move.damage) breakStealth();
     executeMove(W, f, move, opts);
     if (cdKey) f.cd[cdKey] = (move.cooldown ?? 10) * (f.mode === 'rider' ? R.statMult(rider, f.form, 'cooldown') : 1);
     anim('playAttack', move.kick ? 'kick' : (move.shape === 'projectile' || move.shape === 'beam' ? 'punchR' : 'swing'));
@@ -338,10 +414,27 @@ export function createFighter(W, cfg) {
   }
 
   // ── 毎フレームの更新 ──
-  f.update = (dt, ctrl) => {
+  f.update = (dt, ctrlIn) => {
     if (!f.alive) return;
     for (const k in f.cd) f.cd[k] = Math.max(0, f.cd[k] - dt);
     if (f.buffs.length) f.buffs = f.buffs.filter(b => b.until > W.time);
+    const ctrl = f.human && W.time < f.invertUntil ? invertCtrl(ctrlIn) : ctrlIn;
+
+    // 位置の履歴（時間を戻る技のため。0.1秒ごとに3.5秒分）
+    f.historyTimer -= dt;
+    if (f.historyTimer <= 0) {
+      f.historyTimer = 0.1;
+      f.history.push({ x: f.pos.x, y: f.pos.y, z: f.pos.z, t: W.time });
+      if (f.history.length > 35) f.history.shift();
+    }
+    // 少しずつ回復・自動で撃つ
+    for (const b of f.buffs) {
+      if (b.regen) f.heal(b.regen * dt);
+      if (b.autoFire) {
+        b.fireTimer = (b.fireTimer ?? 0) - dt;
+        if (b.fireTimer <= 0) { b.fireTimer = b.autoFire.interval ?? 0.3; autoFireAt(W, f, b.autoFire); }
+      }
+    }
     f.gauge = Math.min(balance.finisherGauge.max, f.gauge + balance.finisherGauge.perSecond * dt);
     f.comboTimer -= dt; if (f.comboTimer <= 0) f.combo = 0;
 
@@ -377,12 +470,16 @@ export function createFighter(W, cfg) {
       if (fo.t <= 0) { f.forced = null; fo.onEnd?.(f); }
     } else if (!blocked) {
       const len = Math.hypot(ctrl.moveX, ctrl.moveZ);
-      moving = len > 0.05;
+      moving = len > 0.05 && !f.hasBuff('root'); // 石化中は動けない
       const slow = f.action?.type === 'support' ? 0.5 : 1;
       const speed = f.speed() * (ctrl.dash && f.action?.type !== 'support' ? balance.dashMultiplier : 1) * slow;
+      const nx = moving ? ctrl.moveX / Math.max(1, len) : 0, nz = moving ? ctrl.moveZ / Math.max(1, len) : 0;
+      if (W.time < f.slipUntil) { // 滑る床：動きに慣性
+        const k = Math.min(1, dt * 2.5);
+        f.slipVel.x += (nx * speed - f.slipVel.x) * k; f.slipVel.z += (nz * speed - f.slipVel.z) * k;
+      } else { f.slipVel.x = nx * speed; f.slipVel.z = nz * speed; }
+      f.pos.x += f.slipVel.x * dt; f.pos.z += f.slipVel.z * dt;
       if (moving) {
-        const nx = ctrl.moveX / Math.max(1, len), nz = ctrl.moveZ / Math.max(1, len);
-        f.pos.x += nx * speed * dt; f.pos.z += nz * speed * dt;
         if (!ctrl.lockFace) {
           let diff = Math.atan2(nx, nz) - f.facing;
           diff = Math.atan2(Math.sin(diff), Math.cos(diff));
@@ -460,13 +557,32 @@ export function createFighter(W, cfg) {
     resolveWalls(f.pos, f.pos.y, W.stage.boxes);
     clampToMap(f.pos, W.stage.halfW, W.stage.halfD);
     const ground = groundHeightAt(f.pos.x, f.pos.z, f.pos.y, W.stage.boxes);
-    f.velY -= balance.gravity * dt;
+    let g = balance.gravity;
+    const ut = balance.ultimateTraits ?? {};
+    if (f.hasBuff('flight')) { // 自由に飛ぶ：Space で上昇、Shift で下降
+      g = 0;
+      const lift = ut.flight?.lift ?? 6;
+      f.velY = ctrl.jumpHeld ? lift : ctrl.dash && !f.onGround ? -lift : 0;
+      if (f.pos.y >= (ut.flight?.maxHeight ?? 20) && f.velY > 0) f.velY = 0;
+    } else if (f.hasBuff('hover') && !f.onGround) { g = 0; f.velY = 0; } // 空中にとどまる
+    else if (f.hasBuff('glide') && f.velY < 0) g *= ut.glide?.gravity ?? 0.35; // ゆっくり落ちる
+    const push = R.buffValue(f.buffs, 'push', W.time);
+    if (push && !f.onGround) { f.pos.x += Math.sin(f.facing) * push * dt; f.pos.z += Math.cos(f.facing) * push * dt; }
+    f.velY -= g * dt;
     f.pos.y += f.velY * dt;
     if (f.pos.y <= ground) { f.pos.y = ground; f.velY = 0; f.onGround = true; }
     else if (f.pos.y > ground + 0.05) f.onGround = false;
 
     syncModel(dt);
   };
+
+  // 操作の左右が逆になる（相手の妨害技）
+  function invertCtrl(c) {
+    const fx = Math.sin(c.faceYaw), fz = Math.cos(c.faceYaw);
+    const fwd = c.moveX * fx + c.moveZ * fz;
+    const rx = c.moveX - fwd * fx, rz = c.moveZ - fwd * fz;
+    return { ...c, moveX: fwd * fx - rx, moveZ: fwd * fz - rz };
+  }
 
   function useSupportNow(it) {
     const i = f.supports.indexOf(it);
@@ -493,7 +609,11 @@ export function createFighter(W, cfg) {
     model.root.position.copy(f.pos);
     model.root.rotation.y = f.facing;
     model.update(dt, f.speedNow, f.onGround);
-    if (bar && W.camera) {
+    model.setTint?.(f.isFrozen() ? 0x2a5d7a : 0x000000);
+    const hidden = !f.isPlayer && f.hiddenFrom(W.player);
+    if (!f.isPlayer) model.root.visible = !hidden;
+    if (bar) bar.group.visible = !hidden;
+    if (bar && W.camera && !hidden) {
       const ratio = f.mode === 'rider' ? f.armor / f.armorMax : f.hp / f.maxHp;
       const color = f.mode === 'rider' ? 0x4fc3f7 : (f.mode === 'kaijin' ? 0xef5350 : 0x66bb6a);
       bar.set(ratio, color, f.pos.x, f.pos.y + f.height + 0.45, f.pos.z, W.camera);
@@ -507,6 +627,7 @@ export function createFighter(W, cfg) {
     Object.assign(f, {
       alive: true, mode: isRider ? 'human' : 'kaijin', step: 1, evolve: 0, form: null, belt: null,
       armor: 0, armorMax: 0, shield: 0, action: null, forced: null, buffs: [], stunUntil: 0, burnUntil: 0,
+      frozenUntil: 0, blindUntil: 0, healBlockUntil: 0, invertUntil: 0, slipUntil: 0, history: [],
       absorbSkill: null, lookKey: ''
     });
     f.maxHp = isRider ? balance.humanHp : R.kaijinHpMax(kaijin, firstStage);

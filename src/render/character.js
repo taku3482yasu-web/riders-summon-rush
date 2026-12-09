@@ -105,7 +105,7 @@ export function createCharacter({ body = 0x3949ab, skin = 0xffd7b5, hair = 0x3e2
   mark.visible = false;
   root.add(mark);
 
-  const anim = { walk: 0, attack: 0, attackKind: 'punchR', hurt: 0, pose: 0 };
+  const anim = { walk: 0, attack: 0, attackKind: 'punchR', hurt: 0, pose: 0, tint: 0 };
 
   function setLook({ mode = 'human', color, accentColor, armor = false, scale = 1, hornsOn = false }) {
     const isRider = mode === 'rider';
@@ -148,7 +148,7 @@ export function createCharacter({ body = 0x3949ab, skin = 0xffd7b5, hair = 0x3e2
 
     if (anim.hurt > 0) {
       anim.hurt = Math.max(0, anim.hurt - dt);
-      bodyMat.emissive.setHex(anim.hurt > 0 ? 0x661111 : 0x000000);
+      bodyMat.emissive.setHex(anim.hurt > 0 ? 0x661111 : anim.tint);
     }
   }
 
@@ -157,6 +157,12 @@ export function createCharacter({ body = 0x3949ab, skin = 0xffd7b5, hair = 0x3e2
     playAttack(kind) { anim.attack = 0.25; anim.attackKind = kind; },
     playHurt() { anim.hurt = 0.2; bodyMat.emissive.setHex(0x661111); },
     playPose(t) { anim.pose = t; },
+    // 凍っているときなどの色（emissive）。ダメージの赤い点滅が終わるとこの色に戻る
+    setTint(c) {
+      if (c === anim.tint) return;
+      anim.tint = c;
+      if (anim.hurt <= 0) { bodyMat.emissive.setHex(c); helmMat.emissive.setHex(c); }
+    },
     showMark(v) { mark.visible = v; if (v) mark.rotation.y += 0.1; }
   };
 }

@@ -5,15 +5,17 @@ export const MODE_CODE = { human: 0, rider: 1, kaijin: 2, dead: 3 };
 export const MODE_NAME = ['human', 'rider', 'kaijin', 'dead'];
 export const ENEMY_CODE = { gaton: 0, gate_knight: 1, gate: 2, box: 3, dummy: 4 };
 export const ENEMY_NAME = ['gaton', 'gate_knight', 'gate', 'box', 'dummy'];
-export const DEPLOY_CODE = { turret: 0, mine: 1, minion: 2 };
-export const DEPLOY_NAME = ['turret', 'mine', 'minion'];
+export const DEPLOY_NAME = ['turret', 'mine', 'minion', 'wall', 'clone', 'smoke', 'zone', 'web', 'star', 'timebomb', 'tornado', 'procession'];
+export const DEPLOY_CODE = Object.fromEntries(DEPLOY_NAME.map((n, i) => [n, i]));
+// キャラクターの状態のフラグ（ビット）
+export const FLAG = { stealth: 1, frozen: 2, flying: 4, smoke: 8 };
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const r1 = (v) => Math.round(v * 10) / 10;
 
 // ── 操作（ctrl） ──
 // 押しっぱなしの入力は最新の値、1回押しの入力は「送るまでの間に1回でも押されたか」で送る
-const HOLDS = ['lockFace', 'dash', 'attackHeld', 'absorbHold'];
+const HOLDS = ['lockFace', 'dash', 'attackHeld', 'absorbHold', 'jumpHeld'];
 const EDGES = ['jump', 'attack', 's0', 's1', 's2', 'special', 'finisher', 'transform', 'formChange', 'pickup', 'useSupport', 'cycleSupport', 'weaponNext'];
 
 export function emptyPacket() { return { mx: 0, mz: 0, y: 0, h: 0, e: 0, cs: -1 }; }
@@ -44,7 +46,7 @@ export function consume(pk) {
   const held = (k) => bit(pk.h, HOLDS.indexOf(k));
   const edge = (k) => bit(pk.e, EDGES.indexOf(k));
   const c = {
-    moveX: pk.mx, moveZ: pk.mz, faceYaw: pk.y, lockFace: held('lockFace'), dash: held('dash'),
+    moveX: pk.mx, moveZ: pk.mz, faceYaw: pk.y, lockFace: held('lockFace'), dash: held('dash'), jumpHeld: held('jumpHeld'),
     attack: held('attackHeld') || edge('attack'), absorbHold: held('absorbHold'),
     jump: edge('jump'), skill: [edge('s0'), edge('s1'), edge('s2')], special: edge('special'), finisher: edge('finisher'),
     transform: edge('transform'), formChange: edge('formChange'), pickup: edge('pickup'), useSupport: edge('useSupport'),
@@ -62,12 +64,17 @@ export function packShared(W) {
     f: W.fighters.map(f => {
       const ratio = f.mode === 'rider' ? f.armor / Math.max(1, f.armorMax) : f.hp / Math.max(1, f.maxHp);
       const formIdx = f.form ? f.rider.forms.indexOf(f.form) : -1;
-      return [r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(f.facing), MODE_CODE[f.mode] ?? 0, formIdx, f.step, r2(ratio), r1(f.speedNow), f.onGround ? 1 : 0, f.stats.kills];
+      let flags = 0;
+      if (f.hasBuff?.('stealth')) flags |= FLAG.stealth;
+      if (f.isFrozen?.()) flags |= FLAG.frozen;
+      if (f.isFlying?.()) flags |= FLAG.flying;
+      if (f.alive && f.hiddenFrom && W.combat.deployables.some(d => d.kind === 'smoke' && Math.hypot(d.pos.x - f.pos.x, d.pos.z - f.pos.z) < d.size)) flags |= FLAG.smoke;
+      return [r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(f.facing), MODE_CODE[f.mode] ?? 0, formIdx, f.step, r2(ratio), r1(f.speedNow), f.onGround ? 1 : 0, f.stats.kills, flags];
     }),
     e: W.enemies.filter(e => e.alive).map(e => [e.id, ENEMY_CODE[e.kind] ?? 0, r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.facing ?? 0), r2(e.hp / e.maxHp)]),
     c: W.citizens.list.map(c => [c.id, r2(c.pos.x), r2(c.pos.z), r2(c.facing), c.danger ? 1 : 0]),
     p: W.combat.projectiles.map(p => [p.id, r2(p.x), r2(p.y), r2(p.z), r1(p.vx), r1(p.vy), r1(p.vz), p.gravity ? 1 : 0, p.color, p.size]),
-    d: W.combat.deployables.map(d => [d.id, DEPLOY_CODE[d.kind] ?? 0, r2(d.pos.x), r2(d.pos.y), r2(d.pos.z), r2(d.facing), d.color]),
+    d: W.combat.deployables.map(d => [d.id, DEPLOY_CODE[d.kind] ?? 0, r2(d.pos.x), r2(d.pos.y), r2(d.pos.z), r2(d.facing), d.color, r1(d.size ?? 1)]),
     z: z ? [r2(z.center.x), r2(z.center.z), r1(z.radius), z.next ? z.next.radius : -1, z.next ? z.next.at : -1] : null,
     a: W.fighters.filter(f => f.alive).length
   };
@@ -81,6 +88,7 @@ export function packPrivate(f, W) {
     ac: a ? [a.type, r2(a.t), a.dur] : 0,
     cd: [f.cd.s0, f.cd.s1, f.cd.s2, f.cd.special, f.cd.transform, f.cd.formChange].map(r1),
     as: f.absorbSkill, rv: f.hasBuff('reveal') ? 1 : 0,
+    bl: r1(Math.max(0, f.blindUntil - W.time)), // 目くらましの残り秒数
     st: [f.stats.kills, f.stats.rescued, f.stats.absorbed]
   };
 }

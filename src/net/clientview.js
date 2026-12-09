@@ -10,7 +10,7 @@ import { createItems } from '../game/items.js';
 import { deployMesh } from '../game/combat.js';
 import { makeScene } from '../game/match.js';
 import * as R from '../core/rules.js';
-import { MODE_NAME, ENEMY_NAME, DEPLOY_NAME, emptyPacket, accumulate } from './protocol.js';
+import { MODE_NAME, ENEMY_NAME, DEPLOY_NAME, FLAG, emptyPacket, accumulate } from './protocol.js';
 
 const hex = (c) => (typeof c === 'string' ? parseInt(c.replace('#', ''), 16) : c);
 const CLOTHES = [0x8d6e63, 0x5c6bc0, 0x26a69a, 0xec407a, 0xffa726, 0x78909c, 0x9ccc65, 0xab47bc];
@@ -56,7 +56,17 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
     g.specialId = () => (g.mode === 'rider' ? g.form?.special : g.mode === 'kaijin' ? g.absorbSkill : null);
     g.finisherId = () => (g.mode === 'rider' && g.form ? R.finisherFor(rider, g.form, g.loadout.finisher) : g.mode === 'kaijin' ? R.kaijinFinisherFor(kaijin, g.step, g.loadout.finisher) : null);
     g.weapon = () => g.weapons[g.wIdx];
-    g.hasBuff = (k) => k === 'reveal' && g.reveal;
+    g.hasBuff = (k) => (k === 'reveal' && g.reveal) || (k === 'stealth' && !!(g.flags & FLAG.stealth));
+    g.flags = 0; g.blindLeft = 0;
+    g.isBlind = () => g.blindLeft > 0;
+    g.isFrozen = () => !!(g.flags & FLAG.frozen);
+    // viewer から見えないか（姿を消している・煙の中）。判定はホストと同じ
+    g.hiddenFrom = (viewer) => {
+      if (!viewer || viewer === g) return false;
+      const d = Math.hypot(viewer.pos.x - g.pos.x, viewer.pos.z - g.pos.z);
+      if ((g.flags & FLAG.stealth) && d > (balance.stealth?.visibleDistance ?? 4)) return true;
+      return d > 4 && !!(g.flags & FLAG.smoke);
+    };
     return g;
   }
   V.fighters = start.roster.map(makeGhost);
@@ -145,7 +155,8 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
     s.f.forEach((a, i) => {
       const g = V.fighters[i];
       if (!g) return;
-      const [x, y, z, facing, mode, formIdx, step, ratio, speed, onGround, kills] = a;
+      const [x, y, z, facing, mode, formIdx, step, ratio, speed, onGround, kills, flags = 0] = a;
+      g.flags = flags;
       if (!g.tgt) g.pos.set(x, y, z);
       g.tgt = { x, y, z };
       g.tFacing = facing;
@@ -193,10 +204,10 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
     for (const [id, p] of projMap) if (!seenP.has(id)) { effects.remove(p.mesh); projMap.delete(id); }
 
     const seenD = new Set();
-    for (const [id, code, x, y, z, facing, color] of s.d) {
+    for (const [id, code, x, y, z, facing, color, size = 1] of s.d) {
       seenD.add(id);
       let d = deployMap.get(id);
-      if (!d) { d = deployMesh(DEPLOY_NAME[code], color); scene.add(d.g); deployMap.set(id, d); }
+      if (!d) { d = deployMesh(DEPLOY_NAME[code], color, size); scene.add(d.g); deployMap.set(id, d); }
       d.g.position.set(x, y, z);
       d.g.rotation.y = facing;
     }
@@ -218,7 +229,7 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
       me.gauge = m.g; me.evolve = m.ev;
       me.action = m.ac ? { type: m.ac[0], t: m.ac[1], dur: m.ac[2] } : null;
       [me.cd.s0, me.cd.s1, me.cd.s2, me.cd.special, me.cd.transform, me.cd.formChange] = m.cd;
-      me.absorbSkill = m.as; me.reveal = !!m.rv;
+      me.absorbSkill = m.as; me.reveal = !!m.rv; me.blindLeft = m.bl ?? 0;
       [me.stats.kills, me.stats.rescued, me.stats.absorbed] = m.st;
     }
     if (msg.inv && me) {
@@ -256,7 +267,11 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
       g.model.root.position.copy(g.pos);
       g.model.root.rotation.y = g.facing;
       g.model.update(dt, g.speedNow, g.onGround);
-      if (g.bar && g.alive) {
+      g.model.setTint?.(g.isFrozen() ? 0x2a5d7a : 0x000000);
+      const hidden = g.hiddenFrom(me);
+      if (!g.isMe && g.alive) g.model.root.visible = !hidden;
+      if (g.bar) g.bar.group.visible = g.alive && !hidden;
+      if (g.bar && g.alive && !hidden) {
         const color = g.mode === 'rider' ? 0x4fc3f7 : g.mode === 'kaijin' ? 0xef5350 : 0x66bb6a;
         g.bar.set(g.ratio ?? 1, color, g.pos.x, g.pos.y + g.height + 0.45, g.pos.z, camera);
       }

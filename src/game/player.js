@@ -37,6 +37,7 @@ export function createPlayerController({ camera, input, balance }) {
       lockFace: s.firstPerson,
       dash: input.down('ShiftLeft') || input.down('ShiftRight'),
       jump: input.wasPressed('Space'),
+      jumpHeld: input.down('Space'), // 飛行中の上昇
       attack: input.state.attack || input.state.attackHeld,
       skill: [input.wasPressed('KeyQ'), input.wasPressed('KeyE'), input.wasPressed('KeyC')],
       special: input.wasPressed('KeyX'),

@@ -24,7 +24,8 @@ export function createEnemies(W) {
       const dealt = Math.min(e.hp, hit.damage);
       e.hp -= dealt;
       e.model?.playHurt?.();
-      if (hit.stun) e.stunUntil = W.time + hit.stun;
+      const stop = Math.max(hit.stun ?? 0, hit.freeze ?? 0, hit.knockup ?? 0);
+      if (stop) e.stunUntil = Math.max(e.stunUntil ?? 0, W.time + stop);
       if (e.hp <= 0) killEnemy(e, hit.from);
       return dealt;
     };

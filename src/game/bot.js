@@ -1,6 +1,6 @@
 // NPC（ボット）の頭脳：見る→決める→ctrl を作る。強さは balance.json の bot で変わる。
 import { lineBlocked } from '../core/physics.js';
-import { canUseCapsule, isArmamentFor } from '../core/rules.js';
+import { canUseCapsule, isArmamentFor, segmentHitsCircle } from '../core/rules.js';
 
 const MELEE_SHAPES = { arc: 4, multi: 3.5, dash: 6, area: 5, leap: 12 };
 
@@ -10,7 +10,9 @@ function moveRange(m) {
   if (m.shape === 'beam') return m.range ?? 25;
   if (m.shape === 'leap') return (m.distance ?? 8) + 1;
   if (m.shape === 'area') return (m.ahead ?? 0) + (m.radius ?? 3);
-  if (m.shape === 'buff' || m.shape === 'heal' || m.shape === 'deploy') return 99;
+  if (m.shape === 'buff' || m.shape === 'heal' || m.shape === 'deploy' || m.shape === 'jump' || m.shape === 'rewind') return 99;
+  if (m.shape === 'blink_behind' || m.shape === 'blink_strike') return m.range ?? 10;
+  if (m.shape === 'dive' || m.shape === 'blink') return (m.distance ?? 6) + (m.radius ?? 1);
   return MELEE_SHAPES[m.shape] ?? 4;
 }
 
@@ -22,15 +24,23 @@ export function createBot(W, f) {
     strafe: Math.random() < 0.5 ? 1 : -1, strafeT: 0, wander: null, wantSkill: -1, wantSpecial: false, wantFinisher: false
   };
   const dist = (a) => Math.hypot(a.pos.x - f.pos.x, a.pos.z - f.pos.z);
-  const sees = (a) => !lineBlocked(f.pos.x, f.pos.z, a.pos.x, a.pos.z, W.stage.boxes, f.pos.y + 1.5);
+  // 建物と煙は視線をさえぎる
+  const sees = (a) => !lineBlocked(f.pos.x, f.pos.z, a.pos.x, a.pos.z, W.stage.boxes, f.pos.y + 1.5)
+    && !W.combat.deployables.some(s => s.kind === 'smoke' && segmentHitsCircle(f.pos.x, f.pos.z, a.pos.x, a.pos.z, s.pos.x, s.pos.z, s.size));
 
   function chooseTarget() {
     let best = null, score = Infinity;
     // 最初の30秒は準備（近くの相手としか戦わない）。攻撃されたらやり返す
     const revenge = f.lastHitBy?.isFighter && W.time - f.lastHitAt < 4 ? f.lastHitBy : null;
     const sight = W.elapsed < 30 ? 9 : 18;
+    // 挑発している相手が近くにいれば、その人をねらう
     for (const o of W.fighters) {
+      if (o.alive && o !== f && o.hasBuff?.('taunt') && dist(o) < 14) return o;
+    }
+    const cands = [...W.fighters, ...W.combat.deployables.filter(d => d.isDecoy && d.alive && d.team !== f.team)];
+    for (const o of cands) {
       if (!o.alive || o === f) continue;
+      if (o.hiddenFrom?.(f)) continue; // 姿を消している・煙の中
       const d = dist(o);
       if (o !== revenge && (d > sight || (d > 8 && !sees(o)))) continue;
       if (o === revenge && d > 30) continue;
@@ -137,7 +147,8 @@ export function createBot(W, f) {
     if (t && t.alive) {
       const dx = t.pos.x - f.pos.x, dz = t.pos.z - f.pos.z, d = Math.hypot(dx, dz);
       const yaw = Math.atan2(dx, dz);
-      c.faceYaw = yaw + (Math.random() - 0.5) * cfg.aimError;
+      const aimErr = cfg.aimError + (f.isBlind?.() ? (W.balance.status?.blindAimError ?? 0.8) : 0); // 目くらましで狙いがずれる
+      c.faceYaw = yaw + (Math.random() - 0.5) * aimErr;
       c.lockFace = d < 16;
       const ranged = f.weapon()?.kind === 'ranged';
       const want = ranged ? 9 : 1.6 + (t.radius ?? 0.5);

@@ -82,10 +82,44 @@ export function evolveCost(balance, step) {
 }
 
 // 能力の倍率を、かかっている効果からまとめる
-export function combinedMult(buffs, key, now) {
-  let m = 1;
+// 遅くする効果（isSlow）は重ねても一番強いものだけ（指示書 4-2）
+export function combinedMult(buffs, key, now, slowMin = 0) {
+  let m = 1, slow = 1;
   for (const b of buffs) if (b.until > now && b.mult?.[key] !== undefined) {
-    m = key === 'defense' ? Math.min(m, b.mult[key]) : m * b.mult[key];
+    if (key === 'defense') m = Math.min(m, b.mult[key]);
+    else if (b.isSlow) slow = Math.min(slow, b.mult[key]);
+    else m *= b.mult[key];
   }
-  return m;
+  return m * Math.max(slowMin, slow);
+}
+
+// かかっている効果のうち、key を持つものの値（いちばん大きいもの）
+export function buffValue(buffs, key, now) {
+  let v;
+  for (const b of buffs) if (b.until > now && b[key] !== undefined && b[key] !== false) {
+    const x = b[key] === true ? 1 : b[key];
+    if (v === undefined || (typeof x === 'number' && x > v)) v = x;
+  }
+  return v;
+}
+
+// 攻撃した人が相手の背中側（向きの差が120度以上）にいるか
+export function isBehind(attacker, target) {
+  if (target.facing === undefined) return false;
+  const toAttacker = Math.atan2(attacker.pos.x - target.pos.x, attacker.pos.z - target.pos.z);
+  let d = toAttacker - target.facing;
+  d = Math.atan2(Math.sin(d), Math.cos(d));
+  return Math.abs(d) >= (120 * Math.PI) / 180;
+}
+
+// 点から線分までの距離（星座の線・氷の柱などの当たり判定）
+export function distToSegment(px, pz, ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz;
+  const t = len2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / len2)) : 0;
+  return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
+}
+
+// 線分が円（煙など）を通るか
+export function segmentHitsCircle(ax, az, bx, bz, cx, cz, r) {
+  return distToSegment(cx, cz, ax, az, bx, bz) <= r;
 }

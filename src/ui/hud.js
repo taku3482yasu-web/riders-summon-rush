@@ -14,7 +14,7 @@ export function createHud(data) {
     actRow: $('act-row'), actFill: $('act-fill'), actText: $('act-text'),
     slots: [...document.querySelectorAll('#hud-skills .slot')], gaugeFill: $('gauge-fill'), finName: $('finisher-name'),
     weapons: $('inv-weapons'), capsules: $('inv-capsules'), supports: $('inv-supports'),
-    prompt: $('prompt'), spectate: $('spectate'), layer: $('damage-layer'), map: $('minimap')
+    prompt: $('prompt'), spectate: $('spectate'), layer: $('damage-layer'), map: $('minimap'), blind: $('blind-layer')
   };
   const ctx = el.map.getContext('2d');
   let stage = null, bg = null, sx = 1, sz = 1, noticeTimer = 0, last = {};
@@ -68,6 +68,7 @@ export function createHud(data) {
     const reveal = me.hasBuff?.('reveal');
     for (const f of W.fighters) {
       if (!f.alive || f === me) continue;
+      if (f.hiddenFrom?.(me)) continue; // 姿を消している・煙の中の相手は出さない
       if (reveal || Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z) < 35) dot(f.pos.x, f.pos.z, f.kind === 'kaijin' ? '#ff5252' : '#ff9800', 2.4);
     }
     const [px, pz] = toMap(me.pos.x, me.pos.z);
@@ -196,6 +197,10 @@ export function createHud(data) {
     el.spectate.classList.toggle('hidden', !info.spectating);
     if (info.spectating) setText(el.spectate, 'spec', `観戦中：${f.name}（${modeLabel(f)}）　Space 切り替え　Enter ${info.online ? '部屋を出る' : '結果へ'}`);
 
+    // 目くらまし：画面を白く
+    const blind = f.alive && !info.spectating && f.isBlind?.();
+    el.blind.style.opacity = blind ? 0.85 : 0;
+
     drawMinimap(W, f);
     if (noticeTimer > 0) { noticeTimer -= dt; if (noticeTimer <= 0) el.notice.style.opacity = 0; }
   }
@@ -224,6 +229,6 @@ export function createHud(data) {
   return {
     setStage, update, damageNumber, feed,
     notice(text) { el.notice.textContent = text; el.notice.style.opacity = 1; noticeTimer = 2.2; },
-    show(v) { el.root.classList.toggle('hidden', !v); }
+    show(v) { el.root.classList.toggle('hidden', !v); if (!v) el.blind.style.opacity = 0; }
   };
 }
