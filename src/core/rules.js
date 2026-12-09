@@ -44,7 +44,7 @@ export function kaijinSkills(kaijin, step) {
 
 // 変身のHP（フォームの段階とHP倍率から）
 export function riderArmorMax(balance, rider, form) {
-  const base = balance.riderHp[form.tier] ?? balance.riderHp.base;
+  const base = (form.tier === 'ultimate' ? balance.ultimate?.hp : null) ?? balance.riderHp[form.tier] ?? balance.riderHp.base;
   return Math.round(base * rider.stats.hp * form.stats.hp);
 }
 
@@ -72,8 +72,9 @@ export function applyDamage(f, amount) {
 }
 
 // 必殺技ゲージ
+// 究極・完全体の間はたまる速さが gaugeRate 倍（f.gaugeRate）
 export function addGauge(f, balance, amount) {
-  f.gauge = Math.min(balance.finisherGauge.max, f.gauge + amount);
+  f.gauge = Math.min(balance.finisherGauge.max, f.gauge + amount * (f.gaugeRate?.() ?? 1));
 }
 
 // 進化に必要な量（上位体→完全体はゲージではなれない）
@@ -147,4 +148,49 @@ export function tribeChill(kaijin, weather, balance) {
 export function tribeSunMult(kaijin, weather, area, balance) {
   if (kaijin?.tribeTrait !== 'sunPower') return 1;
   return weatherEffect(weather) === 'sunPower' || area?.sand ? 1 + (balance.tribe?.sunPower ?? 0.1) : 1;
+}
+
+// ── スーパーアイテム・究極形態・完全体（指示書 4-5）──
+export const isSuper = (item) => item?.type === 'super';
+
+// スーパーアイテムを今使えるか。ライダーは生身か変身中（究極の間は使えない）、怪人は上位体（3段階目）だけ
+export function canUseSuper(f) {
+  if (f.kind === 'rider') return f.mode === 'human' || (f.mode === 'rider' && f.form?.tier !== 'ultimate');
+  return f.mode === 'kaijin' && f.step === 3;
+}
+
+// カプセル・装着武器・スーパーアイテムから、なるフォーム
+export function formFromSource(rider, source) {
+  if (isSuper(source)) return rider.forms.find(x => x.tier === 'ultimate');
+  if (source?.type === 'armament') return rider.forms.find(x => x.tier === 'enhanced');
+  return rider.forms.find(x => x.id === source?.formId);
+}
+
+// 究極・完全体の時間（秒）と、終わったときに戻る先
+export function ultimateDuration(balance, form) { return form.duration ?? balance.ultimate?.duration ?? 90; }
+export function ultimateRevertForm(balance, rider, form) {
+  const tier = form.revertTo ?? balance.ultimate?.revertTo ?? 'enhanced';
+  return rider.forms.find(x => x.tier === tier);
+}
+export function perfectDuration(balance, kaijin) { return kaijin.perfectDuration ?? balance.perfect?.duration ?? 90; }
+export function perfectRevertStep(balance) { return balance.perfect?.revertTo ?? 3; }
+
+// 究極のとくせい（trait）で技を変える：射程1.5倍（maxRange）、隠れる時間2倍（stealthLong）
+export function traitMove(move, trait, traits) {
+  if (trait === 'maxRange' && move.range) return { ...move, range: move.range * (traits?.maxRange?.rangeMult ?? 1.5) };
+  if (trait === 'stealthLong' && move.stealth) {
+    const k = traits?.stealthLong?.stealthMult ?? 2;
+    return { ...move, stealth: typeof move.stealth === 'number' ? move.stealth * k : move.stealth, duration: move.duration && move.duration * k };
+  }
+  return move;
+}
+// 技のクールタイムの倍率（cooldownHalf）
+export function traitCooldownMult(trait, traits) {
+  return trait === 'cooldownHalf' ? (traits?.cooldownHalf?.cooldownMult ?? 0.5) : 1;
+}
+// 完全体の吸収技は perfectMult 倍（威力・回復量・効果の時間）
+export function perfectMove(move, step) {
+  const k = step >= 4 ? move.perfectMult : 0;
+  if (!k) return { move, bonus: 1 };
+  return { move: { ...move, heal: move.heal && move.heal * k, duration: move.duration && move.duration * k, life: move.life && move.life * k }, bonus: k };
 }

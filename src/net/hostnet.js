@@ -33,6 +33,7 @@ export function createHostNet({ room, net, humans }) {
       const w = { ...fx };
       for (const name of FX_NAMES) w[name] = (...args) => { fx[name](...args); all(['fx', name, ...args]); };
       w.crest = (target, color, life) => { fx.crest(target, color, life); all(['cr', idx(target), color, life]); };
+      w.beast = (target, color, life) => { fx.beast(target, color, life); all(['bs', idx(target), color, life]); };
       return w;
     },
     attach(world) {

@@ -58,6 +58,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0e1420; fon
 .inv { font-size: 11px; padding: 3px 6px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.05); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .inv.sel { background: rgba(255,213,79,0.22); border-color: #ffd54f; }
 .inv.cap { border-left-width: 5px; }
+.inv.super { border-color: #ffd600; color: #fff59d; background: rgba(255,214,0,0.16); }
 .inv.ng { opacity: .5; text-decoration: line-through; }
 .inv.empty { color: #7f8ea8; }
 #prompt { left: 50%; top: 58%; transform: translateX(-50%); font-size: 14px; font-weight: 700; }

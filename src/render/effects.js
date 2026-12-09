@@ -63,6 +63,32 @@ export function createEffects(scene) {
         g.scale.setScalar(k < 0.2 ? k / 0.2 : 1);
       });
     },
+    // 召喚獣の全身が現れて体に重なる（究極形態・完全体）。大きな半透明の形が背後から近づき、縮みながら体に入る
+    beast(target, color, life) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6, 1), basic(color, 0.3));
+      body.scale.set(1, 1.5, 0.8);
+      const head = new THREE.Mesh(new THREE.OctahedronGeometry(0.8), basic(color, 0.35));
+      head.position.y = 2.6;
+      const wingL = new THREE.Mesh(new THREE.ConeGeometry(1.4, 4, 3), basic(color, 0.22));
+      wingL.position.set(1.9, 1, 0); wingL.rotation.z = -1.1;
+      const wingR = wingL.clone(); wingR.position.x = -1.9; wingR.rotation.z = 1.1;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.07, 8, 48), new THREE.MeshBasicMaterial({ color }));
+      ring.rotation.x = Math.PI / 2;
+      g.add(body, head, wingL, wingR, ring);
+      const mats = [body, head, wingL, wingR].map(m => m.material);
+      add(g, life, (e, k) => {
+        const fa = target.facing ?? 0;
+        const back = 2.5 * (1 - Math.min(1, k / 0.6)); // 背後から重なる
+        g.position.set(target.pos.x - Math.sin(fa) * back, target.pos.y + 1 + (1 - k) * 0.8, target.pos.z - Math.cos(fa) * back);
+        g.rotation.y = fa;
+        const s = k < 0.15 ? k / 0.15 * 1.6 : 1.6 - 0.9 * Math.max(0, (k - 0.6) / 0.4);
+        g.scale.setScalar(s);
+        ring.rotation.z += 0.08;
+        const fade = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
+        mats.forEach((m, i) => { m.opacity = (i === 0 ? 0.3 : 0.25) * fade; });
+      });
+    },
     // 光の柱（変身完了・進化）
     pillar(x, y, z, color) {
       const m = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 6, 20, 1, true), basic(color, 0.6));

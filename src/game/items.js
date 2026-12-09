@@ -23,6 +23,8 @@ export function createItems(W) {
   };
   const makeWeapon = (def, grade = 'normal') => ({ ...def, type: 'weapon', grade, color: grades[grade].color });
   const makeSupport = (def) => ({ ...def, type: 'support' });
+  // スーパーアイテム（ボスを倒したときだけ出る。ライダーは究極形態、怪人は完全体）
+  const makeSuper = () => ({ ...data.items.super, type: 'super', grade: 'super' });
 
   function pickGrade(rng, better) {
     const r = rng.next();
@@ -77,6 +79,15 @@ export function createItems(W) {
       const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 3, 12, 1, true),
         new THREE.MeshBasicMaterial({ color: hex(item.color), transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false }));
       glow.position.y = 0.8;
+      g.add(glow);
+    } else if (item.type === 'super') {
+      const c = hex(item.color ?? '#ffd600');
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.38), toon(c));
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.05, 6, 32), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      inner.add(gem, halo);
+      const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 8, 16, 1, true),
+        new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false }));
+      glow.position.y = 3;
       g.add(glow);
     } else if (item.type === 'weapon') {
       const m = item.kind === 'ranged'
@@ -152,5 +163,5 @@ export function createItems(W) {
 
   function clear() { for (const gi of [...list]) take(gi); }
 
-  return { list, makeCapsule, makeArmament, makeWeapon, makeSupport, randomItem, drop, take, nearest, freeSpot, spawnInitial, update, clear };
+  return { list, makeCapsule, makeArmament, makeWeapon, makeSupport, makeSuper, randomItem, drop, take, nearest, freeSpot, spawnInitial, update, clear };
 }

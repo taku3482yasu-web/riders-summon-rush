@@ -124,7 +124,7 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
     W.announce('最後の1人になるまで戦え！');
   } else {
     setupTraining();
-    hud.notice('トレーニング：T ダミー / Y アイテム補充 / H ゲージ満タン');
+    hud.notice('トレーニング：T ダミー / Y アイテム補充 / H ゲージ満タン / J スーパーアイテム');
   }
 
   // ── トレーニングの準備 ──
@@ -178,6 +178,11 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
     if (by?.isFighter && by.kind === 'kaijin') by.evolve += e.kind === 'gate' ? 60 : (e.def?.evolveValue ?? 0);
   };
   W.onDetransform = () => {};
+  // スーパーアイテムを直接渡す（ボスの最後の一撃の人。持てないときは足元に落とす）。4-6 のボスもこれを使う
+  W.giveSuper = (f) => {
+    const it = W.items.makeSuper();
+    if (!f?.alive || !f.give(it)) W.items.drop(it, f?.pos.x ?? 0, f?.pos.z ?? 0);
+  };
 
   function results() {
     const list = W.fighters.map(f => ({
@@ -235,6 +240,11 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
         if (player.kind === 'kaijin') player.evolve += 100;
         player.cd.transform = 0;
         hud.notice('必殺技ゲージ満タン！');
+      }
+      if (input.wasPressed('KeyJ')) { // スーパーアイテムをもらう（究極・完全体のお試し）
+        if (!player.alive) { /* やられている間はもらえない */ }
+        else if (player.kind === 'rider' ? player.capsules.some(c => c.type === 'super') : player.heldSuper) hud.notice('スーパーアイテムはもう持っている');
+        else W.giveSuper(player);
       }
       if (!player.alive) {
         respawnTimer -= dt;

@@ -10,6 +10,7 @@ import { areaAt } from '../render/world.js';
 import { createBar } from '../render/bars.js';
 import * as R from '../core/rules.js';
 import { executeMove, meleeSwing, fireProjectile, dealHit, hostilesOf, autoFireAt, inSmoke } from './combat.js';
+import { isSuper } from '../core/rules.js';
 
 const ACTION_BLOCKS_MOVE = { transform: true, formChange: true, evolve: true, absorb: true };
 const hex = (c) => (typeof c === 'string' ? parseInt(c.replace('#', ''), 16) : c);
@@ -56,7 +57,10 @@ export function createFighter(W, cfg) {
     absorbSkill: null, absorbProgress: 0, absorbTarget: null,
     lastHitBy: null, lastHitAt: -99, deathTime: 0,
     stats: { kills: 0, damage: 0, rescued: 0, absorbed: 0, place: 0, survived: 0 },
-    speedNow: 0, model, bar, lookKey: ''
+    speedNow: 0, model, bar, lookKey: '',
+    timed: null,      // 究極形態・完全体の残り時間 { kind: 'ultimate'|'perfect', until }
+    heldSuper: null,  // 怪人が持っているスーパーアイテム（上位体になるまで使えない）
+    traitTimer: 0, auraTimer: 0
   };
 
   // ── 能力の計算 ──
@@ -89,8 +93,17 @@ export function createFighter(W, cfg) {
     return null;
   };
   f.transformed = () => f.mode === 'rider' || f.mode === 'kaijin';
+  // 究極形態のとくせい（glide・flight・superArmor などは効果と同じ名前なので hasBuff でも見える）
+  f.trait = () => (f.mode === 'rider' && f.form?.tier === 'ultimate' ? f.form.trait ?? null : null);
+  // 必殺技ゲージのたまる速さ（究極・完全体で×2）
+  f.gaugeRate = () => {
+    if (f.mode === 'rider' && f.form?.tier === 'ultimate') return balance.ultimate?.gaugeRate ?? 2;
+    if (f.mode === 'kaijin' && f.step >= 4) return balance.perfect?.gaugeRate ?? 2;
+    return 1;
+  };
+  f.timedLeft = () => (f.timed ? Math.max(0, f.timed.until - W.time) : 0);
   f.weapon = () => f.weapons[f.wIdx];
-  f.hasBuff = (key) => f.buffs.some(b => b.until > W.time && b[key]);
+  f.hasBuff = (key) => f.trait() === key || f.buffs.some(b => b.until > W.time && b[key]);
   f.isBlind = () => W.time < f.blindUntil;
   f.isFrozen = () => W.time < f.frozenUntil;
   f.isFlying = () => f.hasBuff('flight') || f.hasBuff('hover');
@@ -112,29 +125,34 @@ export function createFighter(W, cfg) {
 
   // ── 持ち物 ──
   f.give = (item) => {
-    if (!isRider) return false;
+    if (!isRider) { // 怪人はスーパーアイテムだけ持てる（上位体で G 長押しすると取り込む）
+      if (!isSuper(item) || f.heldSuper) return false;
+      f.heldSuper = item;
+      W.tell(f, f.step === 3 ? `${item.name}！ G長押しで取り込むと完全体` : `${item.name}を手に入れた（上位体になったら G長押しで取り込める）`);
+      return true;
+    }
     const dropOld = (old) => old && W.items.drop(old, f.pos.x + Math.sin(f.facing + 2) * 1.2, f.pos.z + Math.cos(f.facing + 2) * 1.2);
     if (item.type === 'weapon' || item.type === 'armament') {
       const empty = f.weapons.indexOf(null);
       if (empty >= 0) { f.weapons[empty] = item; f.wIdx = empty; }
       else { dropOld(f.weapons[f.wIdx]); f.weapons[f.wIdx] = item; }
-    } else if (item.type === 'capsule') {
+    } else if (item.type === 'capsule' || isSuper(item)) { // スーパーアイテムはカプセル枠
       if (f.capsules.length < 3) { f.capsules.push(item); f.cIdx = f.capsules.length - 1; }
       else { dropOld(f.capsules[f.cIdx]); f.capsules[f.cIdx] = item; }
     } else if (item.type === 'support') {
       if (f.supports.length < 3) { f.supports.push(item); f.sIdx = f.supports.length - 1; }
       else { dropOld(f.supports[f.sIdx]); f.supports[f.sIdx] = item; }
     } else return false;
-    W.tell(f, `${item.name} を手に入れた`);
+    W.tell(f, isSuper(item) ? `${item.name}！ 選んで ${f.mode === 'rider' ? 'R' : 'F'} で究極形態` : `${item.name} を手に入れた`);
     return true;
   };
   f.dropAll = () => {
-    const all = [...f.weapons.filter(Boolean), ...f.capsules, ...f.supports];
+    const all = [...f.weapons.filter(Boolean), ...f.capsules, ...f.supports, ...(f.heldSuper ? [f.heldSuper] : [])];
     all.forEach((it, i) => {
       const a = (i / Math.max(1, all.length)) * Math.PI * 2;
       W.items.drop(it, f.pos.x + Math.sin(a) * 1.5, f.pos.z + Math.cos(a) * 1.5);
     });
-    f.weapons = [null, null]; f.capsules = []; f.supports = [];
+    f.weapons = [null, null]; f.capsules = []; f.supports = []; f.heldSuper = null;
   };
   f.heal = (amount) => {
     if (W.time < f.healBlockUntil) return; // 回復できない
@@ -222,6 +240,7 @@ export function createFighter(W, cfg) {
 
   function detransform() {
     f.mode = 'human';
+    f.timed = null;
     f.form = null;
     f.belt = null; // カプセルはこわれる。装着武器は武器枠に残る
     f.armor = 0; f.armorMax = 0;
@@ -235,6 +254,7 @@ export function createFighter(W, cfg) {
   function die(by) {
     f.alive = false;
     f.mode = 'dead';
+    f.timed = null;
     f.action = null; f.forced = null;
     f.deathTime = W.time;
     model.root.visible = false;
@@ -248,9 +268,7 @@ export function createFighter(W, cfg) {
 
   // ── 変身・フォームチェンジ・進化 ──
   function startTransform(source) {
-    const form = source.type === 'armament'
-      ? rider.forms.find(x => x.tier === 'enhanced')
-      : rider.forms.find(x => x.id === source.formId);
+    const form = R.formFromSource(rider, source);
     if (!form) return false;
     f.action = { type: 'transform', t: 0, dur: balance.transformTime, source, form };
     anim('playPose', balance.transformTime);
@@ -258,12 +276,15 @@ export function createFighter(W, cfg) {
     W.tell(f, `変身！ ${form.name}`);
     return true;
   }
+  // 使ったカプセル（スーパーアイテムも）を持ち物から消す
+  function useUpCapsule(source) {
+    if (source.type !== 'capsule' && !isSuper(source)) return;
+    const i = f.capsules.indexOf(source);
+    if (i >= 0) f.capsules.splice(i, 1);
+    f.cIdx = Math.min(f.cIdx, Math.max(0, f.capsules.length - 1));
+  }
   function finishTransform(a) {
-    if (a.source.type === 'capsule') {
-      const i = f.capsules.indexOf(a.source);
-      if (i >= 0) f.capsules.splice(i, 1);
-      f.cIdx = Math.min(f.cIdx, Math.max(0, f.capsules.length - 1));
-    }
+    useUpCapsule(a.source);
     f.belt = a.source;
     f.form = a.form;
     f.mode = 'rider';
@@ -271,11 +292,10 @@ export function createFighter(W, cfg) {
     f.armor = f.armorMax;
     f.invulnUntil = W.time + 0.3;
     W.effects.pillar(f.pos.x, f.pos.y, f.pos.z, hex(a.form.look.color));
+    if (a.form.tier === 'ultimate') startUltimate(a.form);
   }
   function startFormChange(source) {
-    const form = source.type === 'armament'
-      ? rider.forms.find(x => x.tier === 'enhanced')
-      : rider.forms.find(x => x.id === source.formId);
+    const form = R.formFromSource(rider, source);
     if (!form || form === f.form) return false;
     f.action = { type: 'formChange', t: 0, dur: balance.formChangeTime, source, form };
     W.effects.ring(f.pos.x, f.pos.z, 2, hex(form.look.color));
@@ -283,11 +303,7 @@ export function createFighter(W, cfg) {
   }
   function finishFormChange(a) {
     const ratio = f.armorMax > 0 ? f.armor / f.armorMax : 1;
-    if (a.source.type === 'capsule') {
-      const i = f.capsules.indexOf(a.source);
-      if (i >= 0) f.capsules.splice(i, 1);
-      f.cIdx = Math.min(f.cIdx, Math.max(0, f.capsules.length - 1));
-    }
+    useUpCapsule(a.source);
     f.belt = a.source; // 前に入れていたカプセルは使い切り
     f.form = a.form;
     f.armorMax = R.riderArmorMax(balance, rider, a.form);
@@ -295,6 +311,72 @@ export function createFighter(W, cfg) {
     f.cd.formChange = balance.formChangeCooldown;
     W.effects.pillar(f.pos.x, f.pos.y, f.pos.z, hex(a.form.look.color));
     W.tell(f, `フォームチェンジ！ ${a.form.name}`);
+    if (a.form.tier === 'ultimate') startUltimate(a.form);
+  }
+
+  // ── 究極形態（ライダー）・完全体（怪人）。90秒たつと強化フォーム・上位体に戻る ──
+  function startUltimate(form) {
+    f.timed = { kind: 'ultimate', until: W.time + R.ultimateDuration(balance, form) };
+    f.traitTimer = 0; f.auraTimer = 0;
+    W.effects.beast(f, hex(form.look.accent), 1.6); // 召喚獣の全身が現れて体に重なる
+    W.tell(f, `究極形態！ ${form.name}（${Math.round(R.ultimateDuration(balance, form))}秒）`);
+    W.feedAll?.(`${f.name} が ${form.name} になった！`);
+  }
+  function startPerfect() {
+    const oldMax = f.maxHp;
+    f.step = 4;
+    f.maxHp = R.kaijinHpMax(kaijin, f.stage());
+    f.hp = Math.min(f.maxHp, f.hp + (f.maxHp - oldMax));
+    f.timed = { kind: 'perfect', until: W.time + R.perfectDuration(balance, kaijin) };
+    W.effects.pillar(f.pos.x, f.pos.y, f.pos.z, hex(kaijin.accent));
+    W.effects.beast(f, hex(kaijin.color), 1.6);
+    W.tell(f, `完全体！ ${f.stage().name}（${Math.round(R.perfectDuration(balance, kaijin))}秒）`);
+    W.feedAll?.(`${f.name} が完全体 ${f.stage().name} になった！`);
+  }
+  function endTimed() {
+    const t = f.timed;
+    f.timed = null;
+    if (t.kind === 'ultimate' && f.mode === 'rider') {
+      const back = R.ultimateRevertForm(balance, rider, f.form);
+      const ratio = f.armorMax > 0 ? f.armor / f.armorMax : 1; // 変身のHPは比率を保つ
+      f.form = back;
+      f.belt = W.items.makeCapsule(rider, back);
+      f.armorMax = R.riderArmorMax(balance, rider, back);
+      f.armor = Math.max(1, Math.round(f.armorMax * ratio));
+      if (f.action?.type === 'formChange') f.action = null;
+      W.effects.pillar(f.pos.x, f.pos.y, f.pos.z, hex(back.look.color));
+      W.tell(f, `究極の時間が終わった… ${R.formLabel(back)}に戻った`);
+    } else if (t.kind === 'perfect' && f.mode === 'kaijin') {
+      const ratio = f.hp / Math.max(1, f.maxHp);
+      f.step = R.perfectRevertStep(balance);
+      f.maxHp = R.kaijinHpMax(kaijin, f.stage());
+      f.hp = Math.max(1, Math.round(f.maxHp * ratio));
+      W.effects.pillar(f.pos.x, f.pos.y, f.pos.z, hex(kaijin.color));
+      W.tell(f, `完全体の時間が終わった… ${f.stage().name}に戻った`);
+    }
+  }
+  // 究極のとくせいのうち、毎フレーム動くもの（regen・autoFire・slowAura）
+  function updateTrait(dt) {
+    const tr = f.trait();
+    if (!tr) return;
+    const ut = balance.ultimateTraits ?? {};
+    if (tr === 'regen') f.heal((ut.regen?.perSecond ?? 3) * dt);
+    if (tr === 'autoFire') {
+      f.traitTimer -= dt;
+      if (f.traitTimer <= 0) { f.traitTimer = ut.autoFire?.interval ?? 0.4; autoFireAt(W, f, ut.autoFire ?? {}); }
+    }
+    if (tr === 'slowAura') {
+      f.traitTimer -= dt;
+      const r = ut.slowAura?.radius ?? 6;
+      if (f.traitTimer <= 0) {
+        f.traitTimer = 0.25;
+        for (const t of hostilesOf(W, f)) {
+          if (t.applySlow && Math.hypot(t.pos.x - f.pos.x, t.pos.z - f.pos.z) <= r + (t.radius ?? 0.5)) t.applySlow(ut.slowAura?.slow ?? 0.2, 0.5);
+        }
+      }
+      f.auraTimer -= dt;
+      if (f.auraTimer <= 0) { f.auraTimer = 1.5; W.effects.ring(f.pos.x, f.pos.z, r, hex(f.form.look.accent), 0.8); }
+    }
   }
   function finishEvolve() {
     const oldMax = f.maxHp;
@@ -322,17 +404,28 @@ export function createFighter(W, cfg) {
   }
   function updateAbsorb(dt, hold) {
     if (!hold) { if (f.action?.type === 'absorb') f.action = null; f.absorbProgress = 0; f.absorbTarget = null; return; }
+    // 上位体でスーパーアイテムを持っていたら、まずそれを取り込む（完全体）
+    if (f.heldSuper && R.canUseSuper(f) && !f.absorbTarget?.heldSuper) { f.absorbTarget = { heldSuper: true, pos: f.pos }; f.absorbProgress = 0; }
     if (!f.absorbTarget || f.absorbTarget.gone || Math.hypot(f.absorbTarget.pos.x - f.pos.x, f.absorbTarget.pos.z - f.pos.z) > 2.6) {
-      f.absorbTarget = W.citizens.nearest(f.pos.x, f.pos.z, 2.4) ?? W.items.nearest(f.pos.x, f.pos.z, 2.4);
+      f.absorbTarget = W.citizens.nearest(f.pos.x, f.pos.z, 2.4) ?? W.items.nearest(f.pos.x, f.pos.z, 2.4, it => !isSuper(it) || !f.heldSuper);
       f.absorbProgress = 0;
       if (!f.absorbTarget) { if (f.action?.type === 'absorb') f.action = null; return; }
     }
     const need = f.absorbTarget.isCitizen ? balance.absorbTime.citizen : balance.absorbTime.item;
+    if (f.absorbTarget.heldSuper && f.absorbProgress === 0) W.effects.crest(f, hex(kaijin.accent), need);
     f.action = { type: 'absorb', t: f.absorbProgress, dur: need };
     if (f.absorbTarget.isCitizen) f.absorbTarget.hold = W.time + 0.2; // 吸収中は逃げられない
     f.absorbProgress += dt;
     if (f.absorbProgress >= need) {
       const t = f.absorbTarget;
+      f.absorbTarget = null; f.absorbProgress = 0; f.action = null;
+      // スーパーアイテム：上位体なら完全体、まだなら持っておく
+      if (t.heldSuper) { f.heldSuper = null; startPerfect(); return; }
+      if (isSuper(t.item)) {
+        W.items.take(t);
+        if (R.canUseSuper(f)) startPerfect(); else f.give(t.item);
+        return;
+      }
       f.evolve += absorbValue(t);
       f.absorbSkill = kaijin.absorbMoves[absorbKind(t)];
       f.cd.special = 0;
@@ -342,7 +435,6 @@ export function createFighter(W, cfg) {
       if (t.isCitizen) W.citizens.remove(t); else W.items.take(t);
       W.effects.ring(f.pos.x, f.pos.z, 2.2, 0xe040fb);
       W.tell(f, `吸収！ 新しい技：${data.moveById[f.absorbSkill].name}（X）`);
-      f.absorbTarget = null; f.absorbProgress = 0; f.action = null;
     }
   }
   function pickupOrRescue() {
@@ -411,11 +503,14 @@ export function createFighter(W, cfg) {
   }
 
   function useMove(id, cdKey, opts = {}) {
-    const move = data.moveById[id];
-    if (!move) return false;
-    if (move.damage) breakStealth();
-    executeMove(W, f, move, opts);
-    if (cdKey) f.cd[cdKey] = (move.cooldown ?? 10) * (f.mode === 'rider' ? R.statMult(rider, f.form, 'cooldown') : 1);
+    const base = data.moveById[id];
+    if (!base) return false;
+    if (base.damage) breakStealth();
+    const ut = balance.ultimateTraits;
+    const pm = f.mode === 'kaijin' ? R.perfectMove(base, f.step) : { move: base, bonus: 1 }; // 完全体の吸収技は×1.5
+    const move = R.traitMove(pm.move, f.trait(), ut);
+    executeMove(W, f, move, pm.bonus !== 1 ? { ...opts, bonus: (opts.bonus ?? 1) * pm.bonus } : opts);
+    if (cdKey) f.cd[cdKey] = (move.cooldown ?? 10) * (f.mode === 'rider' ? R.statMult(rider, f.form, 'cooldown') : 1) * R.traitCooldownMult(f.trait(), ut);
     anim('playAttack', move.kick ? 'kick' : (move.shape === 'projectile' || move.shape === 'beam' ? 'punchR' : 'swing'));
     return true;
   }
@@ -442,7 +537,9 @@ export function createFighter(W, cfg) {
         if (b.fireTimer <= 0) { b.fireTimer = b.autoFire.interval ?? 0.3; autoFireAt(W, f, b.autoFire); }
       }
     }
-    f.gauge = Math.min(balance.finisherGauge.max, f.gauge + balance.finisherGauge.perSecond * dt);
+    R.addGauge(f, balance, balance.finisherGauge.perSecond * dt);
+    updateTrait(dt);
+    if (f.timed && W.time >= f.timed.until) endTimed();
     f.comboTimer -= dt; if (f.comboTimer <= 0) f.combo = 0;
 
     // やけど
@@ -525,14 +622,18 @@ export function createFighter(W, cfg) {
         else {
           const w = f.weapon();
           const cap = f.capsules[f.cIdx];
-          if (R.isArmamentFor(rider.id, w)) startTransform(w);
+          if (isSuper(cap)) startTransform(cap); // 生身からそのまま究極へ
+          else if (R.isArmamentFor(rider.id, w)) startTransform(w);
           else if (R.canUseCapsule(rider.id, cap)) startTransform(cap);
           else W.tell(f, f.capsules.length ? 'このカプセルは自分のベルトに合わない' : 'カプセルを持っていない');
         }
       }
       // R：フォームチェンジ
       if (isRider && ctrl.formChange && f.mode === 'rider' && !busy) {
-        if (f.cd.formChange > 0) { W.tell(f, `フォームチェンジまで あと${Math.ceil(f.cd.formChange)}秒`); }
+        const cap0 = f.capsules[f.cIdx];
+        if (f.form.tier === 'ultimate') W.tell(f, `究極の間はフォームチェンジできない（あと${Math.ceil(f.timedLeft())}秒）`);
+        else if (isSuper(cap0)) startFormChange(cap0); // スーパーアイテムはクールタイムなしで究極へ
+        else if (f.cd.formChange > 0) { W.tell(f, `フォームチェンジまで あと${Math.ceil(f.cd.formChange)}秒`); }
         else {
           const w = f.weapon(), cap = f.capsules[f.cIdx];
           const ok = (R.isArmamentFor(rider.id, w) && (f.form.tier === 'base' || f.form.tier === 'alt') && startFormChange(w))
@@ -635,7 +736,7 @@ export function createFighter(W, cfg) {
       alive: true, mode: isRider ? 'human' : 'kaijin', step: 1, evolve: 0, form: null, belt: null,
       armor: 0, armorMax: 0, shield: 0, action: null, forced: null, buffs: [], stunUntil: 0, burnUntil: 0,
       frozenUntil: 0, blindUntil: 0, healBlockUntil: 0, invertUntil: 0, slipUntil: 0, history: [],
-      absorbSkill: null, lookKey: ''
+      absorbSkill: null, lookKey: '', timed: null, heldSuper: null
     });
     f.maxHp = isRider ? balance.humanHp : R.kaijinHpMax(kaijin, firstStage);
     f.hp = f.maxHp;

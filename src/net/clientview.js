@@ -56,6 +56,7 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
     g.specialId = () => (g.mode === 'rider' ? g.form?.special : g.mode === 'kaijin' ? g.absorbSkill : null);
     g.finisherId = () => (g.mode === 'rider' && g.form ? R.finisherFor(rider, g.form, g.loadout.finisher) : g.mode === 'kaijin' ? R.kaijinFinisherFor(kaijin, g.step, g.loadout.finisher) : null);
     g.weapon = () => g.weapons[g.wIdx];
+    g.timedLeft = () => g.tl ?? 0; // 究極・完全体の残り秒数（自分だけ届く）
     g.hasBuff = (k) => (k === 'reveal' && g.reveal) || (k === 'stealth' && !!(g.flags & FLAG.stealth));
     g.flags = 0; g.blindLeft = 0;
     g.isBlind = () => g.blindLeft > 0;
@@ -232,6 +233,7 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
       me.action = m.ac ? { type: m.ac[0], t: m.ac[1], dur: m.ac[2] } : null;
       [me.cd.s0, me.cd.s1, me.cd.s2, me.cd.special, me.cd.transform, me.cd.formChange] = m.cd;
       me.absorbSkill = m.as; me.reveal = !!m.rv; me.blindLeft = m.bl ?? 0;
+      me.tl = m.tl ?? 0; me.heldSuper = m.hs ? data.items.super : null;
       [me.stats.kills, me.stats.rescued, me.stats.absorbed] = m.st;
     }
     if (msg.inv && me) {
@@ -243,6 +245,7 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
       const [type, ...a] = ev;
       if (type === 'fx') { const [name, ...args] = a; effects[name]?.(...args); }
       else if (type === 'cr') { const g = V.fighters[a[0]]; if (g) effects.crest(g, a[1], a[2]); }
+      else if (type === 'bs') { const g = V.fighters[a[0]]; if (g) effects.beast(g, a[1], a[2]); }
       else if (type === 'an') { const g = V.fighters[a[0]]; g?.model[a[1]]?.(a[2]); }
       else if (type === 'ea') enemyMap.get(a[0])?.model?.playAttack(a[1]);
       else if (type === 'ia') { const gi = V.items.drop(a[3], a[1], a[2]); gi.id = a[0]; itemMap.set(a[0], gi); }

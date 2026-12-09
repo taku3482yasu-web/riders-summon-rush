@@ -85,8 +85,10 @@ export function createHud(data) {
   const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   function modeLabel(f) {
-    if (f.mode === 'rider') return `${f.rider.name}・${formLabel(f.form)}`;
-    if (f.mode === 'kaijin') return `${f.kaijin.name}・${f.stage().name}`;
+    const left = f.timedLeft?.() ?? 0; // 究極・完全体の残り時間
+    const tail = left > 0 ? `（残り${Math.ceil(left)}秒）` : '';
+    if (f.mode === 'rider') return `${f.rider.name}・${formLabel(f.form)}${tail}`;
+    if (f.mode === 'kaijin') return `${f.kaijin.name}・${f.stage().name}${tail}`;
     if (f.mode === 'dead') return '脱落';
     return f.rider ? `生身（${f.rider.name}のドライバー）` : '生身';
   }
@@ -119,7 +121,7 @@ export function createHud(data) {
       setText(el.zone, 'zone', zt);
     } else {
       setText(el.status, 'status', `ダミー撃破 ${W.trainingKills}`);
-      setText(el.zone, 'zone', 'T ダミー　Y 補充　H ゲージ');
+      setText(el.zone, 'zone', 'T ダミー　Y 補充　H ゲージ　J スーパー');
     }
 
     // 体力など
@@ -138,7 +140,11 @@ export function createHud(data) {
     if (f.kind === 'kaijin') {
       const cost = b.evolveCost[f.step - 1];
       el.evoFill.style.width = cost ? `${Math.min(1, f.evolve / cost) * 100}%` : '100%';
-      setText(el.evoText, 'evo', cost ? `進化ゲージ ${Math.floor(f.evolve)} / ${cost}（G長押しで吸収）` : '上位体（完全体には超アイテムが必要）');
+      let evo;
+      if (cost) evo = `進化ゲージ ${Math.floor(f.evolve)} / ${cost}（G長押しで吸収）`;
+      else if (f.step >= 4) evo = `完全体　残り${Math.ceil(f.timedLeft?.() ?? 0)}秒`;
+      else evo = f.heldSuper ? 'スーパーアイテムあり！ G長押しで完全体' : '上位体（完全体にはスーパーアイテムが必要）';
+      setText(el.evoText, 'evo', evo);
     }
     const a = f.action;
     el.actRow.classList.toggle('hidden', !a);
@@ -169,13 +175,14 @@ export function createHud(data) {
       const caps = [0, 1, 2].map(i => {
         const c = f.capsules[i];
         if (!c) return `<div class="inv empty">${i + 1}</div>`;
+        if (c.type === 'super') return `<div class="inv cap super${i === f.cIdx ? ' sel' : ''}">${i + 1} ★${esc(c.name)}</div>`;
         const ok = c.riderId === f.rider.id;
         return `<div class="inv cap${i === f.cIdx ? ' sel' : ''}${ok ? '' : ' ng'}" style="border-color:${esc(c.color)}">${i + 1} ${esc(c.name)}</div>`;
       }).join('');
       setHtml(el.capsules, 'c', caps);
     } else {
       setHtml(el.weapons, 'w', '<div class="inv">爪（怪人は武器を持てない）</div>');
-      setHtml(el.capsules, 'c', '<div class="inv empty">アイテムは G 長押しで吸収</div>');
+      setHtml(el.capsules, 'c', f.heldSuper ? `<div class="inv cap super sel">★${esc(f.heldSuper.name)}（上位体でG長押し）</div>` : '<div class="inv empty">アイテムは G 長押しで吸収</div>');
     }
     const sup = f.supports.length ? f.supports.map((x, i) => `<div class="inv${i === f.sIdx ? ' sel' : ''}">${esc(x.name)}</div>`).join('') : '<div class="inv empty">サポートなし</div>';
     setHtml(el.supports, 's', sup);
@@ -188,7 +195,11 @@ export function createHud(data) {
       if (f.kind === 'rider') {
         if (cz) prompt = 'G：一般人を救助する';
         else if (it) prompt = `G：拾う「${it.item.name}」${it.item.type === 'capsule' && it.item.riderId !== f.rider.id ? '（他のライダー用）' : ''}`;
-        if (f.mode === 'human' && !f.action && f.cd.transform <= 0 && (f.capsules[f.cIdx]?.riderId === f.rider.id || (f.weapon()?.type === 'armament' && f.weapon().riderId === f.rider.id))) prompt = prompt ? prompt + '　／　F：変身' : 'F：変身';
+        const sel = f.capsules[f.cIdx];
+        const add = (t) => { prompt = prompt ? prompt + '　／　' + t : t; };
+        if (f.mode === 'human' && !f.action && f.cd.transform <= 0 && sel?.type === 'super') add('F：究極形態に変身');
+        else if (f.mode === 'human' && !f.action && f.cd.transform <= 0 && (sel?.riderId === f.rider.id || (f.weapon()?.type === 'armament' && f.weapon().riderId === f.rider.id))) add('F：変身');
+        else if (f.mode === 'rider' && !f.action && sel?.type === 'super' && f.form?.tier !== 'ultimate') add('R：究極フォームにチェンジ');
       } else if (cz || it) prompt = `G長押し：吸収「${cz ? '一般人' : it.item.name}」`;
     }
     setText(el.prompt, 'prompt', prompt);

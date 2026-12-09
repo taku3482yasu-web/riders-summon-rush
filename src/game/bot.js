@@ -1,6 +1,6 @@
 // NPC（ボット）の頭脳：見る→決める→ctrl を作る。強さは balance.json の bot で変わる。
 import { lineBlocked } from '../core/physics.js';
-import { canUseCapsule, isArmamentFor, segmentHitsCircle } from '../core/rules.js';
+import { canUseCapsule, isArmamentFor, segmentHitsCircle, isSuper, canUseSuper } from '../core/rules.js';
 
 const MELEE_SHAPES = { arc: 4, multi: 3.5, dash: 6, area: 5, leap: 12 };
 
@@ -61,6 +61,7 @@ export function createBot(W, f) {
     return f.hp / f.maxHp;
   }
   function wantsItem(it) {
+    if (isSuper(it)) return f.kind === 'kaijin' ? !f.heldSuper : f.capsules.length < 3 || !f.capsules.some(isSuper); // スーパーアイテムは最優先
     if (f.kind === 'kaijin') return f.step < 3 || !f.absorbSkill;
     if (it.type === 'capsule') return it.riderId === f.rider.id && f.capsules.length < 3;
     if (it.type === 'armament') return it.riderId === f.rider.id;
@@ -78,7 +79,7 @@ export function createBot(W, f) {
     let best = null, bd = 32;
     for (const gi of W.items.list) {
       if (!wantsItem(gi.item)) continue;
-      const d = dist(gi);
+      const d = dist(gi) - (isSuper(gi.item) ? 25 : 0); // スーパーアイテムは遠くても取りに行く
       if (d < bd) { bd = d; best = { x: gi.pos.x, z: gi.pos.z, kind: 'item', ref: gi }; }
     }
     for (const c of W.citizens.list) {
@@ -124,8 +125,10 @@ export function createBot(W, f) {
       }
       // 持ち物の整理
       if (f.kind === 'rider') {
+        const sup = f.capsules.findIndex(isSuper);
         const own = f.capsules.findIndex(x => canUseCapsule(f.rider.id, x));
-        if (own >= 0 && !canUseCapsule(f.rider.id, f.capsules[f.cIdx])) c.capsuleSelect = own;
+        if (sup >= 0 && canUseSuper(f)) { if (sup !== f.cIdx) c.capsuleSelect = sup; } // スーパーアイテムを使う準備
+        else if (own >= 0 && !canUseCapsule(f.rider.id, f.capsules[f.cIdx])) c.capsuleSelect = own;
         const arm = f.weapons.findIndex(w => isArmamentFor(f.rider.id, w));
         if (arm >= 0 && arm !== f.wIdx) c.weaponNext = true;
         else if (!f.weapon() && f.weapons.some(Boolean)) c.weaponNext = true;
@@ -137,9 +140,13 @@ export function createBot(W, f) {
     // 変身できるならする（敵が近すぎるときは距離をとってから）
     if (f.kind === 'rider' && f.mode === 'human' && !f.action && f.cd.transform <= 0) {
       const canArm = isArmamentFor(f.rider.id, f.weapon());
-      const canCap = canUseCapsule(f.rider.id, f.capsules[f.cIdx]);
+      const canCap = canUseCapsule(f.rider.id, f.capsules[f.cIdx]) || isSuper(f.capsules[f.cIdx]);
       if ((canArm || canCap) && (!b.target || dist(b.target) > 6)) c.transform = true;
     }
+    // 変身中にスーパーアイテムを選んでいたら究極へ
+    if (f.kind === 'rider' && f.mode === 'rider' && !f.action && isSuper(f.capsules[f.cIdx]) && canUseSuper(f)) c.formChange = true;
+    // 上位体の怪人：持っているスーパーアイテムを取り込む（敵が近すぎないとき）
+    if (f.kind === 'kaijin' && f.heldSuper && canUseSuper(f) && (!b.target || dist(b.target) > 5)) c.absorbHold = true;
     if (f.kind === 'rider' && f.mode === 'rider' && (f.form.tier === 'base' || f.form.tier === 'alt') && isArmamentFor(f.rider.id, f.weapon()) && f.cd.formChange <= 0) c.formChange = true;
 
     let mx = 0, mz = 0;

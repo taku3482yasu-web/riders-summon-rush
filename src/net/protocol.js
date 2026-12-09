@@ -89,6 +89,7 @@ export function packPrivate(f, W) {
     cd: [f.cd.s0, f.cd.s1, f.cd.s2, f.cd.special, f.cd.transform, f.cd.formChange].map(r1),
     as: f.absorbSkill, rv: f.hasBuff('reveal') ? 1 : 0,
     bl: r1(Math.max(0, f.blindUntil - W.time)), // 目くらましの残り秒数
+    tl: r1(f.timedLeft?.() ?? 0), hs: f.heldSuper ? 1 : 0, // 究極・完全体の残り秒数、怪人がスーパーアイテムを持っているか
     st: [f.stats.kills, f.stats.rescued, f.stats.absorbed]
   };
 }
