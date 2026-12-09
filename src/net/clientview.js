@@ -12,6 +12,7 @@ import { deployMesh } from '../game/combat.js';
 import { makeScene, setBossSky, applyWeather, updateLights } from '../game/match.js';
 import { propMesh, sealPrompt } from '../game/gimmicks.js';
 import { inRect } from '../render/world.js';
+import { createAimMarker } from '../render/aimmarker.js';
 import * as R from '../core/rules.js';
 import { MODE_NAME, ENEMY_NAME, DEPLOY_NAME, FLAG, BOSS_FLAG, emptyPacket, accumulate } from './protocol.js';
 
@@ -27,6 +28,7 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
   const weather = (balance.weather ?? []).find(w => w.id === start.weatherId) ?? null;
   applyWeather(scene, stageData, weather);
   const sealReady = {};
+  const aimMarker = createAimMarker(scene, balance);
   hud.setStage(stage);
   for (const g of stage.gates) g.ring.visible = g.core.visible = false;
 
@@ -344,8 +346,8 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
 
     // 操作を送る
     const active = input.state.active;
-    if (active && me.alive) accumulate(packet, controller.control(dt, me));
-    else if (wasActive || !me.alive) { packet.mx = 0; packet.mz = 0; packet.h = 0; }
+    if (active && me.alive) { const c = controller.control(dt, me); accumulate(packet, c); aimMarker.update(me, c, stage.boxes); }
+    else { aimMarker.update(null); if (wasActive || !me.alive) { packet.mx = 0; packet.mz = 0; packet.h = 0; } }
     wasActive = active;
     sendTimer -= dt;
     if (sendTimer <= 0) {

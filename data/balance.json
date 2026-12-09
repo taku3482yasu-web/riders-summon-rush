@@ -1,292 +1,298 @@
 {
- "humanHp": 100,
- "moveSpeed": 6.0,
- "dashMultiplier": 1.6,
- "jumpSpeed": 8.5,
- "gravity": 24,
- "punchDamage": 5,
- "punchRange": 1.9,
- "punchCooldown": 0.32,
- "comboFinisherDamage": 9,
- "riderWeaponDamage": 12,
- "riderHp": {
-  "base": 200,
-  "alt": 200,
-  "enhanced": 280,
-  "ultimate": 400
- },
- "riderSpeedBonus": 0.5,
- "finisherGauge": {
-  "perSecond": 1,
-  "dealt": 0.3,
-  "taken": 0.2,
-  "rescue": 15,
-  "max": 100
- },
- "evolveCost": [
-  100,
-  200
- ],
- "evolveValue": {
-  "normal": 10,
-  "rare": 20,
-  "epic": 35,
-  "capsule": 15,
-  "citizen": 20
- },
- "transformTime": 2.5,
- "formChangeTime": 1.0,
- "evolveTime": 2.0,
- "retransformCooldown": 10,
- "formChangeCooldown": 8,
- "finisherDoubleTap": 0.35,
- "absorbTime": {
-  "citizen": 2.0,
-  "item": 1.0
- },
- "dummyHp": 120,
- "dummyAttackDamage": 6,
- "dummyAttackInterval": 2.0,
- "respawnSeconds": 3,
- "zone": {
-  "startRadius": 150,
-  "stages": [
-   {
-    "at": 180,
-    "radius": 95,
-    "shrink": 30,
-    "dps": 2
-   },
-   {
-    "at": 360,
-    "radius": 60,
-    "shrink": 30,
-    "dps": 4
-   },
-   {
-    "at": 540,
-    "radius": 32,
-    "shrink": 30,
-    "dps": 7
-   },
-   {
-    "at": 720,
-    "radius": 10,
-    "shrink": 30,
-    "dps": 10
-   }
-  ],
-  "warnBefore": 30
- },
- "citizens": 20,
- "gatonMax": 12,
- "gatonSpawnInterval": 12,
- "bot": {
-  "easy": {
-   "aimError": 0.5,
-   "skillChance": 0.25,
-   "reaction": 0.9,
-   "finisher": 0.4
+  "humanHp": 100,
+  "moveSpeed": 6.0,
+  "dashMultiplier": 1.6,
+  "jumpSpeed": 8.5,
+  "gravity": 24,
+  "punchDamage": 5,
+  "punchRange": 1.9,
+  "punchCooldown": 0.32,
+  "comboFinisherDamage": 9,
+  "riderWeaponDamage": 12,
+  "riderHp": {
+    "base": 200,
+    "alt": 200,
+    "enhanced": 280,
+    "ultimate": 400
   },
-  "normal": {
-   "aimError": 0.25,
-   "skillChance": 0.55,
-   "reaction": 0.5,
-   "finisher": 0.8
+  "riderSpeedBonus": 0.5,
+  "finisherGauge": {
+    "perSecond": 1,
+    "dealt": 0.3,
+    "taken": 0.2,
+    "rescue": 15,
+    "max": 100
   },
-  "hard": {
-   "aimError": 0.08,
-   "skillChance": 0.9,
-   "reaction": 0.25,
-   "finisher": 1.0
-  }
- },
- "ultimate": {
-  "duration": 90,
-  "gaugeRate": 2,
-  "revertTo": "enhanced",
-  "hp": 400
- },
- "perfect": {
-  "duration": 90,
-  "revertTo": 3,
-  "gaugeRate": 2
- },
- "kaijinHp": [
-  180,
-  300,
-  400,
-  550
- ],
- "boss": {
-  "times": [
-   300,
-   600
-  ],
-  "secondChance": 0.5,
-  "warn": 30,
-  "skyColor": "#b71c1c",
-  "rageAt": 0.5,
-  "basePlayers": 12,
-  "leaveZoneDespawn": false,
-  "minHp": 1000,
-  "breakHeight": 8,
-  "rageSpeed": 1.3,
-  "epicDrops": 3,
-  "note": "minHp：少ない人数でもこれより下げない。breakHeight：メガロゴーレムが壊せる建物の高さ。rageSpeed：怒り状態の移動の速さの倍率。epicDrops：倒したときに周りに出るエピックのアイテムの数"
- },
- "enemyCap": 30,
- "citizensPerStage": {
-  "min": 20,
-  "max": 30,
-  "browser": 20,
-  "evacuateEvery": 30
- },
- "tribe": {
-  "nightFogStealth": 0.3,
-  "absorbHeal": 0.1,
-  "chill": {
-   "slow": 0.1,
-   "time": 2
-  },
-  "sunPower": 0.1
- },
- "weather": [
-  {
-   "id": "day_clear",
-   "name": "昼・晴れ",
-   "weight": 30,
-   "light": 1.0,
-   "fog": [
-    80,
-    220
-   ],
-   "effect": "sunPower"
-  },
-  {
-   "id": "evening",
-   "name": "夕方",
-   "weight": 20,
-   "light": 0.75,
-   "fog": [
-    70,
+  "evolveCost": [
+    100,
     200
-   ],
-   "sky": "#ffab91"
+  ],
+  "evolveValue": {
+    "normal": 10,
+    "rare": 20,
+    "epic": 35,
+    "capsule": 15,
+    "citizen": 20
   },
-  {
-   "id": "night",
-   "name": "夜",
-   "weight": 15,
-   "light": 0.35,
-   "fog": [
-    30,
-    120
-   ],
-   "sky": "#1a237e",
-   "effect": "nightFogStealth"
+  "transformTime": 2.5,
+  "formChangeTime": 1.0,
+  "evolveTime": 2.0,
+  "retransformCooldown": 10,
+  "formChangeCooldown": 8,
+  "finisherDoubleTap": 0.35,
+  "absorbTime": {
+    "citizen": 2.0,
+    "item": 1.0
   },
-  {
-   "id": "fog",
-   "name": "霧",
-   "weight": 15,
-   "light": 0.8,
-   "fog": [
-    10,
-    60
-   ],
-   "sky": "#cfd8dc",
-   "effect": "nightFogStealth"
+  "dummyHp": 120,
+  "dummyAttackDamage": 6,
+  "dummyAttackInterval": 2.0,
+  "respawnSeconds": 3,
+  "zone": {
+    "startRadius": 150,
+    "stages": [
+      {
+        "at": 180,
+        "radius": 95,
+        "shrink": 30,
+        "dps": 2
+      },
+      {
+        "at": 360,
+        "radius": 60,
+        "shrink": 30,
+        "dps": 4
+      },
+      {
+        "at": 540,
+        "radius": 32,
+        "shrink": 30,
+        "dps": 7
+      },
+      {
+        "at": 720,
+        "radius": 10,
+        "shrink": 30,
+        "dps": 10
+      }
+    ],
+    "warnBefore": 30
   },
-  {
-   "id": "snow",
-   "name": "雪",
-   "weight": 10,
-   "light": 0.9,
-   "fog": [
-    40,
-    150
-   ],
-   "sky": "#eceff1",
-   "slip": 0.15,
-   "effect": "chillBoost"
+  "citizens": 20,
+  "gatonMax": 12,
+  "gatonSpawnInterval": 12,
+  "bot": {
+    "easy": {
+      "aimError": 0.5,
+      "skillChance": 0.25,
+      "reaction": 0.9,
+      "finisher": 0.4
+    },
+    "normal": {
+      "aimError": 0.25,
+      "skillChance": 0.55,
+      "reaction": 0.5,
+      "finisher": 0.8
+    },
+    "hard": {
+      "aimError": 0.08,
+      "skillChance": 0.9,
+      "reaction": 0.25,
+      "finisher": 1.0
+    }
   },
-  {
-   "id": "storm",
-   "name": "雷雨",
-   "weight": 10,
-   "light": 0.5,
-   "fog": [
-    40,
-    140
-   ],
-   "sky": "#455a64",
-   "lightning": {
-    "interval": 8,
-    "radius": 3,
-    "damage": 25,
-    "warn": 1.0
-   },
-   "effect": "absorbHealBoost"
+  "ultimate": {
+    "duration": 90,
+    "gaugeRate": 2,
+    "revertTo": "enhanced",
+    "hp": 400
+  },
+  "perfect": {
+    "duration": 90,
+    "revertTo": 3,
+    "gaugeRate": 2
+  },
+  "kaijinHp": [
+    180,
+    300,
+    400,
+    550
+  ],
+  "boss": {
+    "times": [
+      300,
+      600
+    ],
+    "secondChance": 0.5,
+    "warn": 30,
+    "skyColor": "#b71c1c",
+    "rageAt": 0.5,
+    "basePlayers": 12,
+    "leaveZoneDespawn": false,
+    "minHp": 1000,
+    "breakHeight": 8,
+    "rageSpeed": 1.3,
+    "epicDrops": 3,
+    "note": "minHp：少ない人数でもこれより下げない。breakHeight：メガロゴーレムが壊せる建物の高さ。rageSpeed：怒り状態の移動の速さの倍率。epicDrops：倒したときに周りに出るエピックのアイテムの数"
+  },
+  "enemyCap": 30,
+  "citizensPerStage": {
+    "min": 20,
+    "max": 30,
+    "browser": 20,
+    "evacuateEvery": 30
+  },
+  "tribe": {
+    "nightFogStealth": 0.3,
+    "absorbHeal": 0.1,
+    "chill": {
+      "slow": 0.1,
+      "time": 2
+    },
+    "sunPower": 0.1
+  },
+  "weather": [
+    {
+      "id": "day_clear",
+      "name": "昼・晴れ",
+      "weight": 30,
+      "light": 1.0,
+      "fog": [
+        80,
+        220
+      ],
+      "effect": "sunPower"
+    },
+    {
+      "id": "evening",
+      "name": "夕方",
+      "weight": 20,
+      "light": 0.75,
+      "fog": [
+        70,
+        200
+      ],
+      "sky": "#ffab91"
+    },
+    {
+      "id": "night",
+      "name": "夜",
+      "weight": 15,
+      "light": 0.35,
+      "fog": [
+        30,
+        120
+      ],
+      "sky": "#1a237e",
+      "effect": "nightFogStealth"
+    },
+    {
+      "id": "fog",
+      "name": "霧",
+      "weight": 15,
+      "light": 0.8,
+      "fog": [
+        10,
+        60
+      ],
+      "sky": "#cfd8dc",
+      "effect": "nightFogStealth"
+    },
+    {
+      "id": "snow",
+      "name": "雪",
+      "weight": 10,
+      "light": 0.9,
+      "fog": [
+        40,
+        150
+      ],
+      "sky": "#eceff1",
+      "slip": 0.15,
+      "effect": "chillBoost"
+    },
+    {
+      "id": "storm",
+      "name": "雷雨",
+      "weight": 10,
+      "light": 0.5,
+      "fog": [
+        40,
+        140
+      ],
+      "sky": "#455a64",
+      "lightning": {
+        "interval": 8,
+        "radius": 3,
+        "damage": 25,
+        "warn": 1.0
+      },
+      "effect": "absorbHealBoost"
+    }
+  ],
+  "stealth": {
+    "visibleDistance": 4,
+    "opacity": 0.15
+  },
+  "status": {
+    "blindAimError": 0.8,
+    "freezeMax": 3,
+    "slowMin": 0.3,
+    "knockupGravity": 1.0
+  },
+  "ultimateTraits": {
+    "glide": {
+      "gravity": 0.35
+    },
+    "flight": {
+      "lift": 6,
+      "maxHeight": 20
+    },
+    "slowAura": {
+      "radius": 6,
+      "slow": 0.2
+    },
+    "autoFire": {
+      "damage": 4,
+      "interval": 0.4,
+      "range": 22
+    },
+    "stealthLong": {
+      "stealthMult": 2.0
+    },
+    "regen": {
+      "perSecond": 3
+    },
+    "superArmor": {},
+    "maxRange": {
+      "rangeMult": 1.5
+    },
+    "cooldownHalf": {
+      "cooldownMult": 0.5
+    }
+  },
+  "maxPlayers": 12,
+  "botPace": {
+    "prepTime": 90,
+    "sightEarly": 0,
+    "sight": 10,
+    "sightLate": 22,
+    "rampTime": 600,
+    "retreatHealth": 0.35,
+    "retreatHealthKaijin": 0.25,
+    "calmTime": 8,
+    "chaseLimit": 8,
+    "chaseCooldown": 20,
+    "engageEarly": 0.1,
+    "engageLate": 0.5,
+    "ignoreTime": 25,
+    "afterKillCalm": 20,
+    "note": "NPCの戦うペース。prepTime 秒までは sightEarly の距離の相手としか戦わない。そのあと rampTime 秒かけて見える距離が sight → sightLate に広がる。HPが retreatHealth を切ると逃げて calmTime 秒は戦わない。同じ相手を chaseLimit 秒追っても倒せなければ chaseCooldown 秒あきらめる。見つけた相手と戦うかは1回だけ決める：確率は engageEarly から rampTime 秒かけて engageLate へ。戦わないと決めた相手は ignoreTime 秒見のがす。相手を倒したら afterKillCalm 秒はアイテム集めにもどる"
+  },
+  "throwAim": {
+    "pitchNear": 1.0,
+    "pitchFar": -0.2,
+    "minDistance": 2,
+    "note": "山なりの投げる武器の飛ぶ距離。カメラの上下（pitch）が pitchNear 以上で minDistance、pitchFar 以下で武器の range いっぱい。間はまっすぐ変わる"
   }
- ],
- "stealth": {
-  "visibleDistance": 4,
-  "opacity": 0.15
- },
- "status": {
-  "blindAimError": 0.8,
-  "freezeMax": 3,
-  "slowMin": 0.3,
-  "knockupGravity": 1.0
- },
- "ultimateTraits": {
-  "glide": {
-   "gravity": 0.35
-  },
-  "flight": {
-   "lift": 6,
-   "maxHeight": 20
-  },
-  "slowAura": {
-   "radius": 6,
-   "slow": 0.2
-  },
-  "autoFire": {
-   "damage": 4,
-   "interval": 0.4,
-   "range": 22
-  },
-  "stealthLong": {
-   "stealthMult": 2.0
-  },
-  "regen": {
-   "perSecond": 3
-  },
-  "superArmor": {},
-  "maxRange": {
-   "rangeMult": 1.5
-  },
-  "cooldownHalf": {
-   "cooldownMult": 0.5
-  }
- },
- "maxPlayers": 12,
- "botPace": {
-  "prepTime": 90,
-  "sightEarly": 0,
-  "sight": 10,
-  "sightLate": 22,
-  "rampTime": 600,
-  "retreatHealth": 0.35,
-  "retreatHealthKaijin": 0.25,
-  "calmTime": 8,
-  "chaseLimit": 8,
-  "chaseCooldown": 20,
-  "engageEarly": 0.1,
-  "engageLate": 0.5,
-  "ignoreTime": 25,
-  "afterKillCalm": 20,
-  "note": "NPCの戦うペース。prepTime 秒までは sightEarly の距離の相手としか戦わない。そのあと rampTime 秒かけて見える距離が sight → sightLate に広がる。HPが retreatHealth を切ると逃げて calmTime 秒は戦わない。同じ相手を chaseLimit 秒追っても倒せなければ chaseCooldown 秒あきらめる。見つけた相手と戦うかは1回だけ決める：確率は engageEarly から rampTime 秒かけて engageLate へ。戦わないと決めた相手は ignoreTime 秒見のがす。相手を倒したら afterKillCalm 秒はアイテム集めにもどる"
- }
 }

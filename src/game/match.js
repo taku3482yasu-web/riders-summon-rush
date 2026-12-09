@@ -14,6 +14,7 @@ import { createBosses } from './boss.js';
 import { createGimmicks } from './gimmicks.js';
 import { createWeather } from './weather.js';
 import { createSupply } from './supply.js';
+import { createAimMarker } from '../render/aimmarker.js';
 import { inRect } from '../render/world.js';
 import { insideAnyBox } from '../core/physics.js';
 import { capsuleForms } from '../core/rules.js';
@@ -110,6 +111,7 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
   W.gimmicks = gimmicks;
   const weatherFx = createWeather(W);
   const supply = createSupply(W);
+  const aimMarker = createAimMarker(scene, data.balance);
   W.supply = supply;
   W.setSky = (on) => { setBossSky(scene, on, balance.boss?.skyColor ?? '#b71c1c'); W.netSky?.(on); };
   hud.setStage(stage);
@@ -345,6 +347,7 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
       if (!f.alive) continue;
       const c = f === player ? (playing ? controller.control(dt, f) : idle) : f.brain(dt);
       f.update(dt, c);
+      if (f === player) aimMarker.update(f, c, stage.boxes);
     }
     separate();
     updateCombat(W, dt);

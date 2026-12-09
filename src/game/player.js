@@ -34,6 +34,7 @@ export function createPlayerController({ camera, input, balance }) {
       moveX: mz * sin + mx * cos,
       moveZ: mz * cos - mx * sin,
       faceYaw: s.yaw,
+      aimPitch: s.pitch, // 投げる武器の距離（カメラの上下）
       lockFace: s.firstPerson,
       dash: input.down('ShiftLeft') || input.down('ShiftRight'),
       jump: input.wasPressed('Space'),

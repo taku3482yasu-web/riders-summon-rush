@@ -25,6 +25,7 @@ export function emptyPacket() { return { mx: 0, mz: 0, y: 0, h: 0, e: 0, cs: -1 
 // クライアント側：今フレームの ctrl を、送る前の入れ物にまとめる
 export function accumulate(pk, ctrl) {
   pk.mx = r2(ctrl.moveX); pk.mz = r2(ctrl.moveZ); pk.y = r2(ctrl.faceYaw);
+  if (typeof ctrl.aimPitch === 'number') pk.p = r2(ctrl.aimPitch);
   const flat = { ...ctrl, attackHeld: ctrl.attackHeld ?? ctrl.attack, s0: ctrl.skill?.[0], s1: ctrl.skill?.[1], s2: ctrl.skill?.[2] };
   let h = 0;
   HOLDS.forEach((k, i) => { if (flat[k]) h |= 1 << i; });
@@ -37,6 +38,7 @@ export function accumulate(pk, ctrl) {
 // ホスト側：届いた入れ物を、前に届いてまだ使っていない分と合わせる
 export function mergePacket(into, pk) {
   into.mx = pk.mx; into.mz = pk.mz; into.y = pk.y; into.h = pk.h;
+  if (typeof pk.p === 'number') into.p = pk.p;
   into.e |= pk.e;
   if (pk.cs >= 0) into.cs = pk.cs;
   return into;
@@ -48,7 +50,7 @@ export function consume(pk) {
   const held = (k) => bit(pk.h, HOLDS.indexOf(k));
   const edge = (k) => bit(pk.e, EDGES.indexOf(k));
   const c = {
-    moveX: pk.mx, moveZ: pk.mz, faceYaw: pk.y, lockFace: held('lockFace'), dash: held('dash'), jumpHeld: held('jumpHeld'),
+    moveX: pk.mx, moveZ: pk.mz, faceYaw: pk.y, aimPitch: pk.p, lockFace: held('lockFace'), dash: held('dash'), jumpHeld: held('jumpHeld'),
     attack: held('attackHeld') || edge('attack'), absorbHold: held('absorbHold'),
     jump: edge('jump'), skill: [edge('s0'), edge('s1'), edge('s2')], special: edge('special'), finisher: edge('finisher'),
     transform: edge('transform'), formChange: edge('formChange'), pickup: edge('pickup'), useSupport: edge('useSupport'),

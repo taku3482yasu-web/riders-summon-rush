@@ -121,6 +121,13 @@ export function fireProjectile(W, owner, o) {
     hit: { ...pickKeys(o, HIT_KEYS), damage: o.damage, finisher: o.finisher, knock: o.explode ? 4 : (o.knock ?? 1), projectile: true, backstabMult: o.backstabMult },
     mesh: W.effects.bullet(hex(o.color), size)
   };
+  if (p.fuse && p.gravity) {
+    // 投げた物は range 先の地面に落ちるように、飛ぶ時間 T を決めて横と上の速さを決め直す
+    const T = Math.max(0.45, o.range / o.speed), h = p.y - (o.groundY ?? from.pos.y);
+    const v = o.range / T;
+    p.vx = sx * v; p.vz = sz * v;
+    p.vy = (P_GRAVITY * T * T / 2 - h) / T;
+  }
   p.sx = p.x; p.sz = p.z;
   if (p.fuse) p.life = p.fuse;
   p.mesh.position.set(p.x, p.y, p.z);
@@ -697,8 +704,7 @@ export function updateCombat(W, dt) {
 }
 
 // 投げた物の動き。true を返すと爆発する
-function updateThrown(W, p, dt) {
-  p.life -= dt;
+function updateThrown(W, p, dt) { // life は updateCombat で減らしてある
   if (p.stuck) { // くっついた相手について行く
     const t = p.stuck;
     if (t.alive) { p.x = t.pos.x + p.ox; p.y = t.pos.y + p.oy; p.z = t.pos.z + p.oz; }

@@ -194,3 +194,10 @@ export function perfectMove(move, step) {
   if (!k) return { move, bonus: 1 };
   return { move: { ...move, heal: move.heal && move.heal * k, duration: move.duration && move.duration * k, life: move.life && move.life * k }, bonus: k };
 }
+
+// 山なりの投げる武器の飛ぶ距離（カメラの上下の向き pitch から。下を向くほど近く）
+export function throwDistance(pitch, range, cfg = {}) {
+  const near = cfg.pitchNear ?? 1, far = cfg.pitchFar ?? -0.2, min = cfg.minDistance ?? 2;
+  const t = Math.max(0, Math.min(1, (near - pitch) / (near - far)));
+  return min + (range - min) * t;
+}

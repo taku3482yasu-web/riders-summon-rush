@@ -541,9 +541,11 @@ export function createFighter(W, cfg) {
     if (w.ammo <= 0) W.tell(f, w.ammoRegen ? `${w.name} の弾切れ（少しずつ戻る）` : `${w.name} の弾切れ（弾の箱で補充）`);
   }
   // 投げる武器：count 個の消耗品。なくなったら手から消える
-  // 山なりに投げる物は、前（25度以内）にいる相手の所に落ちる。いなければ range いっぱいまで
+  // 山なりに投げる物：プレイヤーはカメラの上下の向きで距離が決まる（下を向くほど近く）。
+  // NPC（aimPitch なし）は前（25度以内）にいる相手の所に落とす。いなければ range いっぱいまで
   function throwRange(w) {
     if (!w.gravity) return w.range;
+    if (typeof f.aimPitch === 'number') return R.throwDistance(f.aimPitch, w.range, balance.throwAim);
     let best = w.range;
     for (const t of hostilesOf(W, f)) {
       if (!t.isFighter && !t.mobile && !t.isBoss) continue;
@@ -595,6 +597,7 @@ export function createFighter(W, cfg) {
     for (const k in f.cd) f.cd[k] = Math.max(0, f.cd[k] - dt);
     if (f.buffs.length) f.buffs = f.buffs.filter(b => b.until > W.time);
     const ctrl = f.human && W.time < f.invertUntil ? invertCtrl(ctrlIn) : ctrlIn;
+    f.aimPitch = ctrl.aimPitch; // 投げる距離（プレイヤーだけ）
 
     // 位置の履歴（時間を戻る技のため。0.1秒ごとに3.5秒分）
     f.historyTimer -= dt;
