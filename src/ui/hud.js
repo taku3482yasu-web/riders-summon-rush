@@ -14,7 +14,7 @@ export function createHud(data) {
     actRow: $('act-row'), actFill: $('act-fill'), actText: $('act-text'),
     slots: [...document.querySelectorAll('#hud-skills .slot')], gaugeFill: $('gauge-fill'), finName: $('finisher-name'),
     weapons: $('inv-weapons'), capsules: $('inv-capsules'), supports: $('inv-supports'),
-    prompt: $('prompt'), spectate: $('spectate'), layer: $('damage-layer'), map: $('minimap'), blind: $('blind-layer'), frame: $('hud-frame')
+    bossBar: $('boss-bar'), bossName: $('boss-name'), bossFill: $('boss-fill'), prompt: $('prompt'), spectate: $('spectate'), layer: $('damage-layer'), map: $('minimap'), blind: $('blind-layer'), frame: $('hud-frame')
   };
   const ctx = el.map.getContext('2d');
   let stage = null, bg = null, sx = 1, sz = 1, noticeTimer = 0, last = {};
@@ -22,6 +22,12 @@ export function createHud(data) {
 
   function setStage(s) {
     stage = s;
+    drawBg();
+    el.feed.innerHTML = '';
+    last = {};
+  }
+  // ミニマップの下絵（建物が壊れたら描き直す）
+  function drawBg() {
     bg = document.createElement('canvas');
     bg.width = el.map.width; bg.height = el.map.height;
     sx = el.map.width / (stage.halfW * 2); sz = el.map.height / (stage.halfD * 2);
@@ -39,8 +45,6 @@ export function createHud(data) {
     }
     b.fillStyle = 'rgba(255,255,255,0.85)';
     for (const a of stage.areaRects) { const [x, z] = toMap((a.x0 + a.x1) / 2, a.z0 + 10); b.fillText(a.name, x, z); }
-    el.feed.innerHTML = '';
-    last = {};
   }
 
   function drawMinimap(W, me) {
@@ -58,9 +62,19 @@ export function createHud(data) {
         ctx.setLineDash([]);
       }
     }
+    // ボスの出る場所（予告）
+    if (W.bossWarn) {
+      const [bx, bz] = toMap(W.bossWarn.x, W.bossWarn.z);
+      const k = 0.5 + 0.5 * Math.sin(performance.now() / 150);
+      ctx.strokeStyle = `rgba(255,23,68,${0.5 + 0.5 * k})`; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(bx, bz, 7 + 3 * k, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(bx - 5, bz - 5); ctx.lineTo(bx + 5, bz + 5); ctx.moveTo(bx + 5, bz - 5); ctx.lineTo(bx - 5, bz + 5); ctx.stroke();
+    }
     for (const e of W.enemies) {
       if (!e.alive) continue;
-      if (e.kind === 'gate') dot(e.pos.x, e.pos.z, '#d04dff', 3.5);
+      if (e.kind === 'boss') { if (!e.hidden) dot(e.pos.x, e.pos.z, '#ff1744', 6); }
+      else if (e.kind === 'boss_head') continue;
+      else if (e.kind === 'gate') dot(e.pos.x, e.pos.z, '#d04dff', 3.5);
       else if (e.kind === 'box') dot(e.pos.x, e.pos.z, '#ffc107', 2.2);
       else if (Math.hypot(e.pos.x - me.pos.x, e.pos.z - me.pos.z) < 35) dot(e.pos.x, e.pos.z, '#b388ff', 1.4);
     }
@@ -121,7 +135,7 @@ export function createHud(data) {
       setText(el.zone, 'zone', zt);
     } else {
       setText(el.status, 'status', `ダミー撃破 ${W.trainingKills}`);
-      setText(el.zone, 'zone', 'T ダミー　Y 補充　H ゲージ　J スーパー');
+      setText(el.zone, 'zone', 'T ダミー　Y 補充　H ゲージ　J スーパー　B ボス');
     }
 
     // 体力など
@@ -220,8 +234,24 @@ export function createHud(data) {
     if (src) { if (el.frame.getAttribute('src') !== src) el.frame.src = src; el.frame.classList.remove('hidden'); }
     else el.frame.classList.add('hidden');
 
+    updateBossBar(W);
     drawMinimap(W, f);
     if (noticeTimer > 0) { noticeTimer -= dt; if (noticeTimer <= 0) el.notice.style.opacity = 0; }
+  }
+
+  // 画面の上のボスのHP（頭のあるボスは残りの頭の数も）
+  function updateBossBar(W) {
+    const boss = W.enemies.find(e => e.kind === 'boss' && e.alive);
+    el.bossBar.classList.toggle('hidden', !boss);
+    if (!boss) return;
+    const heads = W.enemies.filter(e => e.kind === 'boss_head' && e.alive).length;
+    const tags = [];
+    if (boss.rage) tags.push('怒り');
+    if (boss.hidden) tags.push('地中');
+    if (boss.vulnerable) tags.push('無防備！');
+    if (boss.def?.heads) tags.push(heads ? `頭 ${heads}/${boss.def.heads.length}（頭を倒すまで本体は無敵）` : '頭なし');
+    setText(el.bossName, 'bossName', `${boss.name}${tags.length ? '　' + tags.join('・') : ''}`);
+    el.bossFill.style.width = `${Math.max(0, boss.hp / boss.maxHp) * 100}%`;
   }
 
   const v = new THREE.Vector3();
@@ -246,8 +276,8 @@ export function createHud(data) {
   }
 
   return {
-    setStage, update, damageNumber, feed,
+    setStage, update, damageNumber, feed, redrawMap: () => { if (stage) drawBg(); },
     notice(text) { el.notice.textContent = text; el.notice.style.opacity = 1; noticeTimer = 2.2; },
-    show(v) { el.root.classList.toggle('hidden', !v); if (!v) { el.blind.style.opacity = 0; el.frame.classList.add('hidden'); } }
+    show(v) { el.root.classList.toggle('hidden', !v); if (!v) { el.bossBar.classList.add('hidden'); el.blind.style.opacity = 0; el.frame.classList.add('hidden'); } }
   };
 }

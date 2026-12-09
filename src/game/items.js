@@ -23,6 +23,18 @@ export function createItems(W) {
   };
   const makeWeapon = (def, grade = 'normal') => ({ ...def, type: 'weapon', grade, color: grades[grade].color });
   const makeSupport = (def) => ({ ...def, type: 'support' });
+  // エピックのアイテム（ボスを倒したときに周りに出る）：エピックの武器・装着武器・エピックのサポート
+  function randomEpic(rng) {
+    const r = rng.next();
+    const epicSup = data.items.supports.filter(s => s.grade === 'epic');
+    if (r < 0.3) {
+      const riders = W.ridersInMatch?.length ? W.ridersInMatch : data.riders.map(x => x.id);
+      return makeArmament(data.riderById[rng.pick(riders)]);
+    }
+    if (r < 0.45 && epicSup.length) return makeSupport(rng.pick(epicSup));
+    const ws = data.items.weapons.filter(w => w.kind !== 'throw' && (w.grades ?? ['epic']).includes('epic'));
+    return makeWeapon(rng.pick(ws), 'epic');
+  }
   // スーパーアイテム（ボスを倒したときだけ出る。ライダーは究極形態、怪人は完全体）
   const makeSuper = () => ({ ...data.items.super, type: 'super', grade: 'super' });
 
@@ -163,5 +175,5 @@ export function createItems(W) {
 
   function clear() { for (const gi of [...list]) take(gi); }
 
-  return { list, makeCapsule, makeArmament, makeWeapon, makeSupport, makeSuper, randomItem, drop, take, nearest, freeSpot, spawnInitial, update, clear };
+  return { list, makeCapsule, makeArmament, makeWeapon, makeSupport, makeSuper, randomEpic, randomItem, drop, take, nearest, freeSpot, spawnInitial, update, clear };
 }

@@ -155,7 +155,7 @@ function startOnlineHost() {
   const roster = match.W.fighters.map(f => ({
     id: f.id, name: f.name, kind: f.kind, riderId: f.rider?.id, kaijinId: f.kaijin?.id, clothes: f.clothes, loadout: f.loadout, human: !!f.human
   }));
-  room.broadcast({ t: 'start', roster });
+  room.broadcast({ t: 'start', roster, stageId: match.W.stageData.id });
   enterPlay(false);
 }
 

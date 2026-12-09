@@ -188,7 +188,7 @@ export function createEnemies(W) {
     for (const e of list) {
       if (!e.alive) continue;
       e.update(dt);
-      if (e.bar.group.visible !== false && W.camera) e.bar.set(e.hp / e.maxHp, e.kind === 'gate' ? 0xd04dff : 0xff7043, e.pos.x, e.pos.y + e.height + 0.4, e.pos.z, W.camera);
+      if (e.bar && e.bar.group.visible !== false && W.camera) e.bar.set(e.hp / e.maxHp, e.kind === 'gate' ? 0xd04dff : 0xff7043, e.pos.x, e.pos.y + e.height + 0.4, e.pos.z, W.camera);
     }
     // 倒れた敵は一覧から消す
     for (let i = list.length - 1; i >= 0; i--) if (!list[i].alive) list.splice(i, 1);
@@ -198,7 +198,7 @@ export function createEnemies(W) {
     for (const e of list) {
       if (e.model) W.scene.remove(e.model.root);
       if (e.mesh) W.scene.remove(e.mesh);
-      W.scene.remove(e.bar.group);
+      if (e.bar) W.scene.remove(e.bar.group);
     }
     list.length = 0;
   }

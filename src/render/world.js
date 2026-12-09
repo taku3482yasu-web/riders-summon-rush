@@ -13,6 +13,7 @@ export function buildStage(stage) {
   const boxes = [];      // 当たり判定用の箱
   const footprints = []; // ミニマップ用
   const gates = [];
+  const breakables = []; // addBox で置いた建物（ボスが壊せるかもしれないもの。番号はオンラインでも同じ）
   const rng = makeRng(stage.seed);
   const halfW = stage.width / 2, halfD = stage.depth / 2;
 
@@ -28,7 +29,9 @@ export function buildStage(stage) {
     group.add(m);
     if (collide) {
       const b = { minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2, top: h };
-      boxes.push(b); footprints.push({ ...b, color });
+      const fp = { ...b, color };
+      b.mesh = m; b.fp = fp; b.breakIdx = breakables.length;
+      breakables.push(b); boxes.push(b); footprints.push(fp);
     }
     return m;
   };
@@ -152,7 +155,20 @@ export function buildStage(stage) {
     { minX: halfW, maxX: halfW + wall, minZ: -halfD, maxZ: halfD, top: 100 }
   );
 
-  return { group, boxes, footprints, gates, areaRects, halfW, halfD };
+  return { group, boxes, footprints, gates, areaRects, halfW, halfD, breakables, id: stage.id };
+}
+
+// 建物を壊す（見た目を消し、当たり判定とミニマップから外す）。壊したら true
+export function breakBox(stage, idx) {
+  const b = stage.breakables[idx];
+  if (!b || b.broken) return false;
+  b.broken = true;
+  b.mesh.visible = false;
+  const i = stage.boxes.indexOf(b);
+  if (i >= 0) stage.boxes.splice(i, 1);
+  const j = stage.footprints.indexOf(b.fp);
+  if (j >= 0) stage.footprints.splice(j, 1);
+  return true;
 }
 
 // 今どのエリアにいるか

@@ -28,7 +28,7 @@ export function createCombat() {
 export function hostilesOf(W, owner) {
   const out = [];
   for (const f of W.fighters) if (f.alive && f !== owner && f.team !== owner.team) out.push(f);
-  if (owner.isFighter) for (const e of W.enemies) if (e.alive && e.team !== owner.team) out.push(e);
+  if (owner.isFighter) for (const e of W.enemies) if (e.alive && e.team !== owner.team && !e.hidden) out.push(e); // 地中のボスはねらえない
   for (const d of W.combat.deployables) if (d.takeHit && d.alive && d.team !== owner.team) out.push(d);
   return out;
 }
@@ -521,7 +521,7 @@ export function deployMesh(kind, color, size = 1) {
   return { g, height };
 }
 
-function addDeployable(W, owner, move, x, z, damage, color, mult = 1) {
+export function addDeployable(W, owner, move, x, z, damage, color, mult = 1) {
   const kind = move.deploy;
   const size = kind === 'wall' ? (move.width ?? 4) : (move.radius ?? 1);
   const { g, height } = deployMesh(kind, color, size);

@@ -1,16 +1,17 @@
 // 参加者（クライアント）側の画面：ホストから届いた状態を表示し、自分の操作を送る
 // 試合の計算はホストだけが行う（ずれやズルを防ぐため）
 import * as THREE from 'three';
-import { buildStage, areaAt } from '../render/world.js';
+import { buildStage, areaAt, breakBox } from '../render/world.js';
+import { createBossModel } from '../render/bossmodel.js';
 import { createEffects } from '../render/effects.js';
 import { createCharacter, riderLook, kaijinLook } from '../render/character.js';
 import { createBar } from '../render/bars.js';
 import { boxWithEdges } from '../render/toon.js';
 import { createItems } from '../game/items.js';
 import { deployMesh } from '../game/combat.js';
-import { makeScene } from '../game/match.js';
+import { makeScene, setBossSky } from '../game/match.js';
 import * as R from '../core/rules.js';
-import { MODE_NAME, ENEMY_NAME, DEPLOY_NAME, FLAG, emptyPacket, accumulate } from './protocol.js';
+import { MODE_NAME, ENEMY_NAME, DEPLOY_NAME, FLAG, BOSS_FLAG, emptyPacket, accumulate } from './protocol.js';
 
 const hex = (c) => (typeof c === 'string' ? parseInt(c.replace('#', ''), 16) : c);
 const CLOTHES = [0x8d6e63, 0x5c6bc0, 0x26a69a, 0xec407a, 0xffa726, 0x78909c, 0x9ccc65, 0xab47bc];
@@ -18,7 +19,8 @@ const CLOTHES = [0x8d6e63, 0x5c6bc0, 0x26a69a, 0xec407a, 0xffa726, 0x78909c, 0x9
 export function createClientView({ data, start, myId, camera, hud, controller, room, net, onLeave }) {
   const balance = data.balance;
   const scene = makeScene();
-  const stage = buildStage(data.stages[0]);
+  const stageData = data.stages.find(s => s.id === start.stageId) ?? data.stages[0];
+  const stage = buildStage(stageData);
   scene.add(stage.group);
   hud.setStage(stage);
   for (const g of stage.gates) g.ring.visible = g.core.visible = false;
@@ -26,7 +28,7 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
   const effects = createEffects(scene);
   const V = {
     scene, stage, data, balance, camera, mode: 'battle', elapsed: 0, time: 0, weather: start.weather ?? null,
-    fighters: [], enemies: [], player: null, trainingKills: 0, effects, zone: null
+    fighters: [], enemies: [], player: null, trainingKills: 0, effects, zone: null, bossWarn: null
   };
   V.items = createItems(V);
   const itemMap = new Map();
@@ -102,9 +104,17 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
   };
   V.citizens = citizens;
 
-  function makeEnemy(id, kind, x, y, z) {
+  function makeEnemy(id, kind, x, y, z, extra = []) {
     const e = { id, kind, pos: new THREE.Vector3(x, y, z), tgt: { x, y, z }, facing: 0, hpR: 1, alive: true, radius: 0.5, height: 2, speed: 0 };
-    if (kind === 'gaton' || kind === 'gate_knight') {
+    if (kind === 'boss') {
+      const def = data.enemies[extra[0]];
+      e.def = def; e.name = def?.name ?? 'ボス'; e.isBoss = true;
+      e.model = createBossModel(def);
+      e.radius = def.radius ?? 3; e.height = def.height ?? 8;
+    } else if (kind === 'boss_head') {
+      const boss = enemyMap.get(extra[1]);
+      e.headIdx = extra[0]; e.name = boss?.def?.heads?.[extra[0]]?.name ?? '頭'; e.height = 7; e.radius = 1.8;
+    } else if (kind === 'gaton' || kind === 'gate_knight') {
       const def = data.enemyById[kind];
       e.model = createCharacter({ body: hex(def.color), skin: hex(def.color), accent: 0xff1744 });
       e.model.setLook({ mode: 'kaijin', color: hex(def.color), accentColor: 0xff1744, hornsOn: kind === 'gate_knight', scale: def.scale });
@@ -124,7 +134,7 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
     }
     if (e.model) scene.add(e.model.root);
     if (e.mesh) scene.add(e.mesh);
-    if (kind !== 'box') { e.bar = createBar(); scene.add(e.bar.group); }
+    if (kind !== 'box' && kind !== 'boss') { e.bar = createBar(kind === 'boss_head' ? 1.8 : 1.1); scene.add(e.bar.group); }
     return e;
   }
   function removeEnemy(e) {
@@ -178,11 +188,17 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
     });
 
     const seenE = new Set();
-    for (const [id, code, x, y, z, facing, hpR] of s.e) {
+    for (const [id, code, x, y, z, facing, hpR, ...extra] of s.e) {
       seenE.add(id);
       let e = enemyMap.get(id);
-      if (!e) { e = makeEnemy(id, ENEMY_NAME[code], x, y, z); enemyMap.set(id, e); }
+      if (!e) { e = makeEnemy(id, ENEMY_NAME[code], x, y, z, extra); enemyMap.set(id, e); }
       e.tgt = { x, y, z }; e.facing = facing; e.hpR = hpR; e.hp = hpR; e.maxHp = 1;
+      if (e.kind === 'boss') {
+        const fl = extra[1] ?? 0;
+        e.rage = !!(fl & BOSS_FLAG.rage); e.hidden = !!(fl & BOSS_FLAG.hidden); e.vulnerable = !!(fl & BOSS_FLAG.vulnerable);
+        const heads = (e.def?.heads ?? []).map((h, i) => !!(fl & (BOSS_FLAG.head0 << i)));
+        e.model.setState({ rage: e.rage, underground: e.hidden, stunned: !!(fl & BOSS_FLAG.stunned), heads: heads.length ? heads : null });
+      }
     }
     for (const [id, e] of enemyMap) if (!seenE.has(id)) { removeEnemy(e); enemyMap.delete(id); }
     V.enemies = [...enemyMap.values()];
@@ -251,6 +267,9 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
       else if (type === 'ia') { const gi = V.items.drop(a[3], a[1], a[2]); gi.id = a[0]; itemMap.set(a[0], gi); }
       else if (type === 'id') { const gi = itemMap.get(a[0]); if (gi) { V.items.take(gi); itemMap.delete(a[0]); } }
       else if (type === 'n') hud.notice(a[0]);
+      else if (type === 'sky') setBossSky(scene, !!a[0], balance.boss?.skyColor ?? '#b71c1c');
+      else if (type === 'bw') V.bossWarn = a.length ? { x: a[0], z: a[1], name: a[2] } : null;
+      else if (type === 'bb') { if (breakBox(stage, a[0])) hud.redrawMap?.(); }
       else if (type === 'fd') hud.feed(a[0]);
       else if (type === 'dm') hud.damageNumber(new THREE.Vector3(a[0], a[1], a[2]), a[3], camera, !!a[4]);
     }

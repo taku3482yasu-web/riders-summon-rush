@@ -49,12 +49,25 @@ export function createBot(W, f) {
     }
     if (best) return best;
     for (const e of W.enemies) {
-      if (!e.alive || e.kind === 'box' || e.kind === 'dummy') continue;
-      const d = dist(e);
-      const limit = e.kind === 'gate' ? (f.transformed() && healthRatio() > 0.5 ? 22 : 0) : 12;
+      if (!e.alive || e.kind === 'box' || e.kind === 'dummy' || e.hidden) continue;
+      const isBoss = e.kind === 'boss' || e.kind === 'boss_head';
+      if (e.kind === 'boss' && e.heads?.some(h => h.alive)) continue; // 頭が残っている間は頭をねらう
+      const d = dist(e) - (isBoss ? (e.radius ?? 0) : 0);
+      const limit = isBoss ? bossLimit() : e.kind === 'gate' ? (f.transformed() && healthRatio() > 0.5 ? 22 : 0) : 12;
       if (d < limit && d < score) { score = d; best = e; }
     }
     return best;
+  }
+  // ボスとどこまで戦うか：つよい＝ねらいに行く、ふつう＝近づかれたら戦う、よわい＝戦わない（逃げる）
+  function bossLimit() {
+    if (f.difficulty === 'hard') return f.transformed() && healthRatio() > 0.35 ? 70 : 10;
+    if (f.difficulty === 'normal') return 9;
+    return 0;
+  }
+  // よわいNPCが逃げるボス
+  function bossToFlee() {
+    if (f.difficulty !== 'easy') return null;
+    return W.enemies.find(e => e.kind === 'boss' && e.alive && !e.hidden && dist(e) < 16 + (e.radius ?? 0)) ?? null;
   }
   function healthRatio() {
     if (f.mode === 'rider') return f.armor / f.armorMax;
@@ -151,7 +164,9 @@ export function createBot(W, f) {
 
     let mx = 0, mz = 0;
     const t = b.target;
-    if (t && t.alive) {
+    const flee = bossToFlee();
+    if (flee) { mx = f.pos.x - flee.pos.x; mz = f.pos.z - flee.pos.z; c.dash = true; }
+    else if (t && t.alive) {
       const dx = t.pos.x - f.pos.x, dz = t.pos.z - f.pos.z, d = Math.hypot(dx, dz);
       const yaw = Math.atan2(dx, dz);
       const aimErr = cfg.aimError + (f.isBlind?.() ? (W.balance.status?.blindAimError ?? 0.8) : 0); // 目くらましで狙いがずれる

@@ -10,6 +10,7 @@ import { createEnemies } from './enemies.js';
 import { createZone } from './zone.js';
 import { createFighter } from './fighter.js';
 import { createBot } from './bot.js';
+import { createBosses } from './boss.js';
 import { capsuleForms } from '../core/rules.js';
 
 const BOT_NAMES = ['アカツキ', 'シグレ', 'ハヤテ', 'カゲロウ', 'ツバメ', 'イブキ', 'コハク', 'ナギ', 'ソウマ', 'ヒビキ', 'ミナト', 'レン', 'アオイ', 'カイ', 'ユズ', 'トキ', 'ホクト', 'ライカ', 'セツナ'];
@@ -26,6 +27,15 @@ export function makeScene() {
   return scene;
 }
 
+// ボスが出る前から倒されるまで、空を赤くする（on=false で元に戻す）
+export function setBossSky(scene, on, color) {
+  const ud = scene.userData;
+  if (!ud.sky) ud.sky = { bg: scene.background.clone(), fog: scene.fog?.color.clone() };
+  const c = on ? new THREE.Color(color) : null;
+  scene.background.copy(c ?? ud.sky.bg);
+  if (scene.fog) scene.fog.color.copy(c ? c.clone().lerp(ud.sky.fog, 0.5) : ud.sky.fog);
+}
+
 function shuffle(rng, arr) {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
@@ -35,14 +45,14 @@ function shuffle(rng, arr) {
 // net（オンラインのホストのとき）：{ wrapEffects, attach(W), brainFor(human), afterStep(W, dt), onEnd(res) }
 export function createMatch({ data, config, camera, hud, controller, onEnd, net = null }) {
   const balance = data.balance;
-  const stageData = data.stages[0];
+  const stageData = data.stages.find(s => s.id === config.stageId) ?? data.stages[0]; // ステージを選ぶ画面は 4-7
   const scene = makeScene();
   const stage = buildStage(stageData);
   scene.add(stage.group);
   const seed = config.seed ?? ((Date.now() & 0xffffff) ^ 0x5eed);
 
   const W = {
-    scene, stage, data, balance, camera, hud, mode: config.mode,
+    scene, stage, stageData, data, balance, camera, hud, mode: config.mode, bossWarn: null,
     time: 0, elapsed: 0, fighters: [], enemies: [], rng: makeRng(seed),
     effects: net ? net.wrapEffects(createEffects(scene)) : createEffects(scene), combat: createCombat(), ridersInMatch: [], zone: null, player: null, weather: null, // 天気は 4-7 で決める
     ended: false, trainingKills: 0
@@ -55,6 +65,9 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
   W.items = createItems(W);
   W.citizens = createCitizens(W);
   const enemies = createEnemies(W);
+  const bosses = createBosses(W);
+  W.bosses = bosses;
+  W.setSky = (on) => { setBossSky(scene, on, balance.boss?.skyColor ?? '#b71c1c'); W.netSky?.(on); };
   hud.setStage(stage);
 
   // ── 参加者 ──
@@ -121,10 +134,11 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
     enemies.spawnGates();
     enemies.spawnBoxes(W.rng, data.items.spawn.itemBoxes);
     W.zone = createZone(W, { short: config.short });
+    bosses.setup(stageData);
     W.announce('最後の1人になるまで戦え！');
   } else {
     setupTraining();
-    hud.notice('トレーニング：T ダミー / Y アイテム補充 / H ゲージ満タン / J スーパーアイテム');
+    hud.notice('トレーニング：T ダミー / Y アイテム補充 / H ゲージ満タン / J スーパーアイテム / B ボス');
   }
 
   // ── トレーニングの準備 ──
@@ -179,9 +193,11 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
   };
   W.onDetransform = () => {};
   // スーパーアイテムを直接渡す（ボスの最後の一撃の人。持てないときは足元に落とす）。4-6 のボスもこれを使う
-  W.giveSuper = (f) => {
+  W.giveSuper = (f, at = null) => {
     const it = W.items.makeSuper();
-    if (!f?.alive || !f.give(it)) W.items.drop(it, f?.pos.x ?? 0, f?.pos.z ?? 0);
+    if (f?.alive && f.give(it)) return;
+    const p = at ?? f?.pos ?? { x: 0, z: 0 };
+    W.items.drop(it, p.x, p.z);
   };
 
   function results() {
@@ -246,6 +262,12 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
         else if (player.kind === 'rider' ? player.capsules.some(c => c.type === 'super') : player.heldSuper) hud.notice('スーパーアイテムはもう持っている');
         else W.giveSuper(player);
       }
+      if (input.wasPressed('KeyB')) { // このステージのボスを目の前に呼ぶ
+        const def = data.enemyById[stageData.boss];
+        if (!def) hud.notice('このステージにはボスがいない');
+        else if (bosses.current()?.alive) hud.notice('ボスはもう出ている');
+        else bosses.spawn(def, player.pos.x + Math.sin(player.facing) * 25, player.pos.z + Math.cos(player.facing) * 25);
+      }
       if (!player.alive) {
         respawnTimer -= dt;
         if (respawnTimer <= 0) player.respawn(stageData.spawn.x, stageData.spawn.z);
@@ -261,6 +283,7 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
     }
     separate();
     updateCombat(W, dt);
+    bosses.update(dt);
     enemies.update(dt);
     W.citizens.update(dt);
     W.items.update(dt);

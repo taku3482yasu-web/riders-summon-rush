@@ -3,8 +3,10 @@
 
 export const MODE_CODE = { human: 0, rider: 1, kaijin: 2, dead: 3 };
 export const MODE_NAME = ['human', 'rider', 'kaijin', 'dead'];
-export const ENEMY_CODE = { gaton: 0, gate_knight: 1, gate: 2, box: 3, dummy: 4 };
-export const ENEMY_NAME = ['gaton', 'gate_knight', 'gate', 'box', 'dummy'];
+export const ENEMY_CODE = { gaton: 0, gate_knight: 1, gate: 2, box: 3, dummy: 4, boss: 5, boss_head: 6 };
+export const ENEMY_NAME = ['gaton', 'gate_knight', 'gate', 'box', 'dummy', 'boss', 'boss_head'];
+// ボスの状態のフラグ（ビット）。頭が生きているかは 16 から1本ずつ
+export const BOSS_FLAG = { rage: 1, hidden: 2, vulnerable: 4, stunned: 8, head0: 16 };
 export const DEPLOY_NAME = ['turret', 'mine', 'minion', 'wall', 'clone', 'smoke', 'zone', 'web', 'star', 'timebomb', 'tornado', 'procession'];
 export const DEPLOY_CODE = Object.fromEntries(DEPLOY_NAME.map((n, i) => [n, i]));
 // キャラクターの状態のフラグ（ビット）
@@ -71,13 +73,28 @@ export function packShared(W) {
       if (f.alive && f.hiddenFrom && W.combat.deployables.some(d => d.kind === 'smoke' && Math.hypot(d.pos.x - f.pos.x, d.pos.z - f.pos.z) < d.size)) flags |= FLAG.smoke;
       return [r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(f.facing), MODE_CODE[f.mode] ?? 0, formIdx, f.step, r2(ratio), r1(f.speedNow), f.onGround ? 1 : 0, f.stats.kills, flags];
     }),
-    e: W.enemies.filter(e => e.alive).map(e => [e.id, ENEMY_CODE[e.kind] ?? 0, r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.facing ?? 0), r2(e.hp / e.maxHp)]),
+    e: W.enemies.filter(e => e.alive).map(e => {
+      const a = [e.id, ENEMY_CODE[e.kind] ?? 0, r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.facing ?? 0), r2(e.hp / e.maxHp)];
+      if (e.kind === 'boss') a.push(W.data.enemies.indexOf(e.def), bossFlags(e, W.time));
+      if (e.kind === 'boss_head') a.push(e.headIdx, e.boss.id);
+      return a;
+    }),
     c: W.citizens.list.map(c => [c.id, r2(c.pos.x), r2(c.pos.z), r2(c.facing), c.danger ? 1 : 0]),
     p: W.combat.projectiles.map(p => [p.id, r2(p.x), r2(p.y), r2(p.z), r1(p.vx), r1(p.vy), r1(p.vz), p.gravity ? 1 : 0, p.color, p.size]),
     d: W.combat.deployables.map(d => [d.id, DEPLOY_CODE[d.kind] ?? 0, r2(d.pos.x), r2(d.pos.y), r2(d.pos.z), r2(d.facing), d.color, r1(d.size ?? 1)]),
     z: z ? [r2(z.center.x), r2(z.center.z), r1(z.radius), z.next ? z.next.radius : -1, z.next ? z.next.at : -1] : null,
     a: W.fighters.filter(f => f.alive).length
   };
+}
+
+export function bossFlags(e, now) {
+  let fl = 0;
+  if (e.rage) fl |= BOSS_FLAG.rage;
+  if (e.hidden) fl |= BOSS_FLAG.hidden;
+  if (e.vulnerable) fl |= BOSS_FLAG.vulnerable;
+  if (now < e.stunUntil) fl |= BOSS_FLAG.stunned;
+  (e.heads ?? []).forEach((h, i) => { if (h.alive) fl |= BOSS_FLAG.head0 << i; });
+  return fl;
 }
 
 // ── その人だけに送る状態（自分のHP・技の待ち時間・持ち物） ──

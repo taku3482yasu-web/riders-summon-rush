@@ -40,6 +40,9 @@ export function createHostNet({ room, net, humans }) {
       W = world;
       W.netAnim = (f, k, a) => all(['an', idx(f), k, a ?? 0]);
       W.netAnimE = (e, k) => all(['ea', e.id, k]);
+      W.netSky = (on) => all(['sky', on ? 1 : 0]);                                   // ボスの赤い空
+      W.netBossWarn = (w) => all(w ? ['bw', Math.round(w.x), Math.round(w.z), w.name] : ['bw']); // ボスの出る場所
+      W.netBreak = (idx) => all(['bb', idx]);                                        // 壊れた建物
       W.netTell = (f, text) => toFighter(f, ['n', text]);
       W.netAnnounce = (text) => all(['n', text]);
       W.netFeed = (text) => all(['fd', text]);
