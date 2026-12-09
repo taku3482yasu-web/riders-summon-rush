@@ -13,6 +13,7 @@ import { makeScene, setBossSky, applyWeather, updateLights } from '../game/match
 import { propMesh, sealPrompt } from '../game/gimmicks.js';
 import { inRect } from '../render/world.js';
 import { createAimMarker } from '../render/aimmarker.js';
+import { cleanLook } from '../core/save.js';
 import * as R from '../core/rules.js';
 import { MODE_NAME, ENEMY_NAME, DEPLOY_NAME, FLAG, BOSS_FLAG, emptyPacket, accumulate } from './protocol.js';
 
@@ -32,7 +33,7 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
   hud.setStage(stage);
   for (const g of stage.gates) g.ring.visible = g.core.visible = false;
 
-  const effects = createEffects(scene);
+  const effects = createEffects(scene, data);
   const V = {
     scene, stage, data, balance, camera, mode: 'battle', elapsed: 0, time: 0, weather,
     fighters: [], enemies: [], player: null, trainingKills: 0, effects, zone: null, bossWarn: null
@@ -47,8 +48,11 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
     const kaijin = r.kind === 'kaijin' ? data.kaijinById[r.kaijinId] : null;
     const isMe = r.id === myId;
     const model = createCharacter({ body: rider ? r.clothes : hex(kaijin.color), accent: hex(rider ? rider.color : kaijin.accent) });
+    // 見た目はホストが roster に入れた設定（直してから使う）
+    const look = cleanLook(r.look, data, r.riderId, r.kaijinId);
+    if (rider) model.setHuman(look.character, data.customize.character);
     scene.add(model.root);
-    const bar = isMe ? null : createBar();
+    const bar = isMe ? null : createBar(1.1, r.name);
     if (bar) scene.add(bar.group);
     const g = {
       isFighter: true, id: r.id, name: r.name, kind: r.kind, rider, kaijin, isMe, human: r.human,
@@ -58,7 +62,7 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
       hp: 100, maxHp: 100, armor: 0, armorMax: 1, shield: 0, gauge: 0, evolve: 0, action: null,
       cd: { s0: 0, s1: 0, s2: 0, special: 0, transform: 0, formChange: 0 },
       weapons: [null, null], wIdx: 0, capsules: [], cIdx: 0, supports: [], sIdx: 0,
-      loadout: r.loadout, absorbSkill: null, reveal: false, stats: { kills: 0, rescued: 0, absorbed: 0 }
+      loadout: r.loadout, absorbSkill: null, reveal: false, stats: { kills: 0, rescued: 0, absorbed: 0 }, look
     };
     g.stage = () => kaijin?.stages[g.step - 1];
     g.transformed = () => g.mode === 'rider' || g.mode === 'kaijin';
@@ -93,8 +97,8 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
     if (key === g.lookKey) return;
     g.lookKey = key;
     const m = g.model;
-    if (g.mode === 'rider' && g.form) m.setLook(riderLook(g.rider ?? data.riderById[g.riderId], g.form));
-    else if (g.mode === 'kaijin') m.setLook(kaijinLook(g.kaijin, g.stage(), g.loadout?.pattern, data.customize));
+    if (g.mode === 'rider' && g.form) m.setLook(riderLook(g.rider ?? data.riderById[g.riderId], g.form, g.look.rider));
+    else if (g.mode === 'kaijin') m.setLook(kaijinLook(g.kaijin, g.stage(), { ...g.look.kaijin, pattern: g.loadout?.pattern ?? g.look.kaijin?.pattern }, data.customize));
     else if (g.mode === 'human') m.setLook({ mode: 'human', accentColor: hex(g.rider.color) });
     const s = g.mode === 'kaijin' ? g.stage().scale : 1;
     g.radius = 0.5 * s; g.height = 2 * s;
@@ -277,6 +281,7 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
       if (type === 'fx') { const [name, ...args] = a; effects[name]?.(...args); }
       else if (type === 'cr') { const g = V.fighters[a[0]]; if (g) effects.crest(g, a[1], a[2]); }
       else if (type === 'bs') { const g = V.fighters[a[0]]; if (g) effects.beast(g, a[1], a[2]); }
+      else if (type === 'hs') { const g = V.fighters[a[0]]; if (g && a[1] && typeof a[1] === 'object') effects.henshin(g, a[1]); }
       else if (type === 'an') { const g = V.fighters[a[0]]; g?.model[a[1]]?.(a[2]); }
       else if (type === 'ea') enemyMap.get(a[0])?.model?.playAttack(a[1]);
       else if (type === 'ia') { const gi = V.items.drop(a[3], a[1], a[2]); gi.id = a[0]; itemMap.set(a[0], gi); }

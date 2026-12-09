@@ -80,7 +80,7 @@
 
       <div class="row">
         <div class="field"><div class="label">モード</div><div class="seg" id="sel-mode"></div></div>
-        <div class="field"><div class="label">名前</div><input id="in-name" maxlength="10" placeholder="あなた"></div>
+        <div class="field"><div class="label">キャラ</div><div class="joinrow"><span id="lobby-char" class="char-name"></span><button id="btn-custom" class="sub-btn" type="button">キャラクリ</button></div></div>
       </div>
       <div class="row">
         <div class="field"><div class="label">陣営</div><div class="seg" id="sel-side"></div></div>
@@ -89,18 +89,7 @@
       </div>
       <div id="char-desc" class="desc"></div>
 
-      <div id="rider-loadout">
-        <div class="label">固有技を3つ選ぶ（Q・E・C の順）</div>
-        <div class="chips" id="sel-skills"></div>
-        <div class="label">必殺技を1つ選ぶ（F を2回）</div>
-        <div class="chips" id="sel-finisher"></div>
-      </div>
-      <div id="kaijin-loadout" class="hidden">
-        <div class="label">必殺技を1つ選ぶ（固有技は進化で増える）</div>
-        <div class="chips" id="sel-kfinisher"></div>
-        <div class="label">体の模様</div>
-        <div class="seg" id="sel-pattern"></div>
-      </div>
+      <div id="loadout-sum" class="loadout-sum"></div>
 
       <div class="row">
         <div class="field"><div class="label">ステージ</div><div class="seg" id="sel-stage"></div></div>
@@ -139,6 +128,23 @@
           <tr><td>一時停止</td><td>Esc</td></tr>
         </table>
       </details>
+    </div>
+  </div>
+
+  <!-- キャラクリ -->
+  <div id="custom" class="screen hidden">
+    <div class="card wide custom-card">
+      <h1>キャラクリ</h1>
+      <p class="sub">変えるたびに保存される。ページを開き直しても残る</p>
+      <div class="seg cc-tabs" id="cc-tabs"></div>
+      <div class="cc-body">
+        <div class="cc-preview">
+          <canvas id="cc-canvas" width="300" height="380"></canvas>
+          <button id="cc-play" class="ghost" type="button">変身を見る</button>
+        </div>
+        <div class="cc-form" id="cc-form"></div>
+      </div>
+      <button id="cc-done" type="button">決定してロビーへ</button>
     </div>
   </div>
 

@@ -1,7 +1,8 @@
 // プレイヤーのキー入力 → ctrl に変換、カメラ（三人称・一人称・観戦）
 import * as THREE from 'three';
 
-export function createPlayerController({ camera, input, balance }) {
+// settings()：セーブのオプション（変身のときカメラを前に回すか）
+export function createPlayerController({ camera, input, balance, settings = null }) {
   const s = { yaw: Math.PI, pitch: 0.25, firstPerson: false, lastF: -9, clock: 0 };
   const camTarget = new THREE.Vector3();
   const camPos = new THREE.Vector3();
@@ -55,6 +56,17 @@ export function createPlayerController({ camera, input, balance }) {
 
   // target：見るキャラクター（自分、または観戦中の相手）
   function updateCamera(dt, target, mine = true) {
+    // 変身・進化のあいだは、カメラが前に回り込む（自分の画面だけ。設定で切れる）
+    const henshin = mine && target.alive && ['transform', 'formChange', 'evolve'].includes(target.action?.type) && (settings?.()?.transformCamera ?? true);
+    if (henshin) {
+      const sc = target.mode === 'kaijin' ? target.stage().scale : 1;
+      const f = target.facing, d = 3.2 * sc;
+      camPos.set(target.pos.x + Math.sin(f) * d, target.pos.y + 1.5 * sc, target.pos.z + Math.cos(f) * d);
+      camTarget.set(target.pos.x, target.pos.y + 1.1 * sc, target.pos.z);
+      camera.position.lerp(camPos, Math.min(1, dt * 6));
+      camera.lookAt(camTarget);
+      return;
+    }
     const fp = s.firstPerson && mine && target.alive;
     if (mine && target.model) target.model.root.visible = target.alive && !fp;
     const headY = target.pos.y + 1.55 * (target.mode === 'kaijin' ? target.stage().scale : 1);

@@ -11,6 +11,7 @@ import { createBar } from '../render/bars.js';
 import * as R from '../core/rules.js';
 import { executeMove, meleeSwing, fireProjectile, dealHit, hostilesOf, autoFireAt, inSmoke, addDeployable } from './combat.js';
 import { isSuper } from '../core/rules.js';
+import { randomLook } from '../core/save.js';
 
 const ACTION_BLOCKS_MOVE = { transform: true, formChange: true, evolve: true, absorb: true };
 const hex = (c) => (typeof c === 'string' ? parseInt(c.replace('#', ''), 16) : c);
@@ -26,8 +27,12 @@ export function createFighter(W, cfg) {
     accent: hex(isRider ? rider.color : kaijin.accent),
     hair: cfg.hair ?? 0x3e2723
   });
+  // キャラクリの見た目と演出の設定（なければ試合の乱数で作る）
+  const look0 = cfg.look ?? randomLook(data, () => W.rng?.next() ?? Math.random(), cfg.riderId, cfg.kaijinId);
+  const look = { character: look0.character, rider: isRider ? look0.rider : null, kaijin: isRider ? null : look0.kaijin }; // 使う側だけ
+  if (isRider) model.setHuman(look.character, data.customize.character);
   W.scene.add(model.root);
-  const bar = cfg.isPlayer ? null : createBar();
+  const bar = cfg.isPlayer ? null : createBar(1.1, cfg.name);
   if (bar) W.scene.add(bar.group);
 
   // アニメーション（オンラインではクライアントにも知らせる）
@@ -57,7 +62,7 @@ export function createFighter(W, cfg) {
     absorbSkill: null, absorbProgress: 0, absorbTarget: null,
     lastHitBy: null, lastHitAt: -99, deathTime: 0,
     stats: { kills: 0, damage: 0, rescued: 0, absorbed: 0, place: 0, survived: 0 },
-    speedNow: 0, model, bar, lookKey: '',
+    speedNow: 0, model, bar, lookKey: '', look,
     timed: null,      // 究極形態・完全体の残り時間 { kind: 'ultimate'|'perfect', until }
     heldSuper: null,  // 怪人が持っているスーパーアイテム（上位体になるまで使えない）
     traitTimer: 0, auraTimer: 0
@@ -293,8 +298,7 @@ export function createFighter(W, cfg) {
     const form = R.formFromSource(rider, source);
     if (!form) return false;
     f.action = { type: 'transform', t: 0, dur: balance.transformTime, source, form };
-    anim('playPose', balance.transformTime);
-    W.effects.crest(f, hex(form.look.color), balance.transformTime);
+    W.effects.henshin(f, { kind: 'transform', formId: form.id, dur: balance.transformTime }); // ポーズも演出の中で
     W.tell(f, `変身！ ${form.name}`);
     return true;
   }
@@ -320,7 +324,8 @@ export function createFighter(W, cfg) {
     const form = R.formFromSource(rider, source);
     if (!form || form === f.form) return false;
     f.action = { type: 'formChange', t: 0, dur: balance.formChangeTime, source, form };
-    W.effects.ring(f.pos.x, f.pos.z, 2, hex(form.look.color));
+    // 強化フォーム（装着武器）は武器が飛んできて合体、究極は召喚獣の全身が重なる
+    W.effects.henshin(f, { kind: form.tier === 'ultimate' ? 'ultimate' : 'formChange', formId: form.id, dur: balance.formChangeTime, armament: source.type === 'armament' });
     return true;
   }
   function finishFormChange(a) {
@@ -352,6 +357,7 @@ export function createFighter(W, cfg) {
     f.timed = { kind: 'perfect', until: W.time + R.perfectDuration(balance, kaijin) };
     W.effects.pillar(f.pos.x, f.pos.y, f.pos.z, hex(kaijin.accent));
     W.effects.beast(f, hex(kaijin.color), 1.6);
+    W.effects.henshin(f, { kind: 'perfect', dur: 1.6 });
     W.tell(f, `完全体！ ${f.stage().name}（${Math.round(R.perfectDuration(balance, kaijin))}秒）`);
     W.feedAll?.(`${f.name} が完全体 ${f.stage().name} になった！`);
   }
@@ -698,6 +704,7 @@ export function createFighter(W, cfg) {
           f.gauge = 0;
           f.invulnUntil = W.time + 0.4;
           useMove(f.finisherId(), null, { finisher: true, bonus: f.form?.tier === 'alt' ? 1.15 : 1 });
+          W.effects.henshin(f, { kind: 'finisher', dur: 1.8 }); // 必殺技時の決め台詞
           W.tell(f, `必殺技！ ${data.moveById[f.finisherId()]?.name ?? ''}`);
         }
       }
@@ -747,7 +754,7 @@ export function createFighter(W, cfg) {
     // 進化（怪人）
     if (!isRider && f.step < 3 && !f.action && f.evolve >= R.evolveCost(balance, f.step)) {
       f.action = { type: 'evolve', t: 0, dur: balance.evolveTime };
-      W.effects.crest(f, hex(kaijin.color), balance.evolveTime);
+      W.effects.henshin(f, { kind: 'evolve', dur: balance.evolveTime, step: f.step + 1 });
     }
 
     // 壁・地面・重力
@@ -800,8 +807,8 @@ export function createFighter(W, cfg) {
     const key = `${f.mode}|${f.form?.id ?? ''}|${f.step}`;
     if (key !== f.lookKey) {
       f.lookKey = key;
-      if (f.mode === 'rider') model.setLook(riderLook(rider, f.form));
-      else if (f.mode === 'kaijin') model.setLook(kaijinLook(kaijin, f.stage(), f.loadout?.pattern, data.customize));
+      if (f.mode === 'rider') model.setLook(riderLook(rider, f.form, look.rider));
+      else if (f.mode === 'kaijin') model.setLook(kaijinLook(kaijin, f.stage(), { ...look.kaijin, pattern: f.loadout?.pattern ?? look.kaijin?.pattern }, data.customize));
       else if (f.mode === 'human') model.setLook({ mode: 'human', accentColor: hex(rider.color) });
       f.radius = 0.5 * (f.mode === 'kaijin' ? f.stage().scale : 1);
       f.height = 2 * (f.mode === 'kaijin' ? f.stage().scale : 1);

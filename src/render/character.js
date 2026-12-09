@@ -51,6 +51,16 @@ const HELMET_STYLES = {
   }
 };
 
+// 変身ポーズ（t：始まってからの秒）
+const WHITE = new THREE.Color(0xffffff);
+const POSES = {
+  classic(t, p) { p.armR.rotation.set(-2.2, 0, -0.6); p.armL.rotation.set(-0.4, 0, 0.5); p.legL.rotation.x = p.legR.rotation.x = 0; },  // 腕を斜めに構える
+  cool(t, p) { p.armR.rotation.set(-0.9, 0, 0.5); p.armL.rotation.set(0.1, 0, 0.1); p.headPivot.rotation.x = 0.15; p.legL.rotation.x = 0.2; p.legR.rotation.x = -0.1; }, // 片手でレバー
+  bold(t, p) { const k = Math.min(1, t / 0.5); p.armR.rotation.set(-3 * k, 0, -0.4); p.armL.rotation.set(-3 * k, 0, 0.4); p.rig.rotation.x = -0.15 * k; p.legL.rotation.x = 0.4; p.legR.rotation.x = -0.4; }, // 大きく振りかぶる
+  calm(t, p) { p.armR.rotation.set(-1.3, 0, 0.9); p.armL.rotation.set(-1.3, 0, -0.9); p.headPivot.rotation.x = 0.35; p.legL.rotation.x = p.legR.rotation.x = 0; }, // 目を閉じて構える
+  tricky(t, p) { p.rig.rotation.y = Math.min(t, 0.8) * Math.PI * 2.5; p.armR.rotation.set(-1.4, 0, -1.4); p.armL.rotation.set(-1.4, 0, 1.4); p.legL.rotation.x = 0.3; } // 回転しながら
+};
+
 export function createCharacter({ body = 0x3949ab, skin = 0xffd7b5, hair = 0x3e2723, accent = 0xffffff, outline = true } = {}) {
   const ol = (m) => (outline ? withOutline(m) : m);
   const root = new THREE.Group();
@@ -141,7 +151,8 @@ export function createCharacter({ body = 0x3949ab, skin = 0xffd7b5, hair = 0x3e2
   badge.position.set(0, 1.05, 0.33);
   rig.add(badge);
   // ベルト
-  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.05, 6, 20), toon(0x263238));
+  const beltMat = toon(0x263238);
+  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.05, 6, 20), beltMat);
   belt.rotation.x = Math.PI / 2;
   belt.position.y = 0.72;
   rig.add(belt);
@@ -153,7 +164,78 @@ export function createCharacter({ body = 0x3949ab, skin = 0xffd7b5, hair = 0x3e2
   mark.visible = false;
   root.add(mark);
 
-  const anim = { walk: 0, attack: 0, attackKind: 'punchR', hurt: 0, pose: 0, tint: 0 };
+  const anim = { walk: 0, attack: 0, attackKind: 'punchR', hurt: 0, pose: 0, poseStyle: 'classic', poseT: 0, flash: 0, tint: 0 };
+
+  // ── 生身のキャラクリ（体型・顔・目・髪型・服・靴・アクセサリー）。生身のときだけ見える部品 ──
+  const humanHead = new THREE.Group(), humanBody = new THREE.Group();
+  headPivot.add(humanHead); rig.add(humanBody);
+  const limbParts = []; // 手足につける部品（靴・すね・袖）
+  const shoeMat = toon(0xffffff), accMat = toon(0xe53935), topMat2 = toon(0xffffff);
+  const armMeshes = [armL.children[0], armR.children[0]];
+  let human = null, humanKey = '';
+  const cheekMat = new THREE.MeshBasicMaterial({ color: 0xff8a80 });
+  function setHuman(c, C) {
+    human = c;
+    const key = JSON.stringify(c);
+    if (key === humanKey) return;
+    humanKey = key;
+    for (const g of [humanHead, humanBody]) g.clear();
+    for (const p of limbParts) p.parent?.remove(p);
+    limbParts.length = 0;
+    const add = (parent, geo, mat, p, r = [0, 0, 0], s) => {
+      const m = ol(new THREE.Mesh(geo, mat));
+      m.position.set(...p); m.rotation.set(...r);
+      if (s) m.scale.set(...s);
+      parent.add(m);
+      return m;
+    };
+    const limb = (pivot, geo, mat, y, extra = {}) => { const m = add(pivot, geo, mat, [extra.x ?? 0, y, extra.z ?? 0], extra.r ?? [0, 0, 0]); limbParts.push(m); return m; };
+    // 体型・顔
+    const b = C?.body?.find(x => x.id === c.body)?.scale ?? [1, 1, 1];
+    human.scale = b;
+    head.scale.set(...({ face_02: [0.95, 1.1, 0.95], face_03: [1.08, 0.95, 1.02], face_04: [0.9, 1.05, 0.92], face_05: [1.08, 1, 1] }[c.face] ?? [1, 1, 1]));
+    const plain = (parent, geo, mat, p) => { const m = new THREE.Mesh(geo, mat); m.position.set(...p); parent.add(m); return m; };
+    if (c.face === 'face_05') for (const s of [-1, 1]) plain(humanHead, new THREE.CircleGeometry(0.06, 10), cheekMat, [s * 0.22, -0.1, 0.33]);
+    if (c.face === 'face_06') for (const s of [-1, 1]) add(humanHead, box(0.14, 0.03, 0.03), hairMat, [s * 0.13, 0.11, 0.36], [0, 0, s * 0.3]);
+    // 目
+    eyes.children.forEach((e, i) => {
+      const s = i ? 1 : -1;
+      e.rotation.z = c.eyes === 'eyes_02' ? s * 0.4 : c.eyes === 'eyes_03' ? s * -0.4 : 0;
+      e.scale.set(...({ eyes_04: [1.5, 2, 1], eyes_05: [1.4, 0.5, 1], eyes_06: [1.4, 1.9, 1] }[c.eyes] ?? [1, 1.5, 1]));
+    });
+    if (c.eyes === 'eyes_06') for (const s of [-1, 1]) plain(humanHead, new THREE.SphereGeometry(0.022, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }), [s * 0.13 + 0.02, 0.04, 0.39]);
+    // 髪型
+    hairMesh.visible = c.hair !== 'hair_05';
+    hairMesh.position.set(0, c.hair === 'hair_07' ? 0.02 : 0.04, c.hair === 'hair_07' ? -0.05 : 0);
+    if (c.hair === 'hair_02') for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; add(humanHead, cone(0.09, 0.3, 5), hairMat, [Math.sin(a) * 0.22, 0.38, Math.cos(a) * 0.18 - 0.05], [Math.cos(a) * 0.6, 0, -Math.sin(a) * 0.6]); }
+    if (c.hair === 'hair_03') add(humanHead, box(0.6, 0.14, 0.12), hairMat, [0, 0.22, 0.3]);
+    if (c.hair === 'hair_04') { add(humanHead, new THREE.SphereGeometry(0.12, 8, 6), hairMat, [0, 0.15, -0.4]); add(humanHead, new THREE.CylinderGeometry(0.08, 0.04, 0.5, 8), hairMat, [0, -0.15, -0.45], [0.2, 0, 0]); }
+    if (c.hair === 'hair_05') add(humanHead, new THREE.SphereGeometry(0.44, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.7), hairMat, [0, 0.02, -0.03], [-0.15, 0, 0]);
+    if (c.hair === 'hair_06') add(humanHead, box(0.62, 0.9, 0.14), hairMat, [0, -0.2, -0.33]);
+    if (c.hair === 'hair_08') add(humanHead, new THREE.SphereGeometry(0.15, 10, 8), hairMat, [0, 0.42, -0.18]);
+    // 上の服（T シャツは袖が短いので腕は肌の色）
+    topMat2.color.set(c.top === 'top_04' ? 0xffd54f : 0xffffff);
+    if (c.top === 'top_02') add(humanBody, new THREE.TorusGeometry(0.22, 0.08, 6, 14), bodyMat, [0, 1.38, -0.2], [1.2, 0, 0]);
+    if (c.top === 'top_03') { add(humanBody, box(0.1, 0.6, 0.04), topMat2, [0, 0.98, 0.32]); for (const s of [-1, 1]) add(humanBody, box(0.06, 0.55, 0.05), bodyMat, [s * 0.09, 0.98, 0.33], [0, 0, s * 0.05]); }
+    if (c.top === 'top_04') { add(humanBody, new THREE.CylinderGeometry(0.2, 0.24, 0.14, 12), bodyMat, [0, 1.38, 0]); for (let i = 0; i < 4; i++) add(humanBody, new THREE.SphereGeometry(0.03, 6, 4), topMat2, [0, 1.2 - i * 0.14, 0.33]); }
+    if (c.top === 'top_05') for (const s of [-1, 1]) add(humanBody, box(0.06, 0.7, 0.06), topMat2, [s * 0.3, 0.98, 0.1]);
+    if (c.top === 'top_06') { for (const s of [-1, 1]) add(humanBody, box(0.06, 0.45, 0.04), topMat2, [s * 0.08, 1.12, 0.32], [0, 0, s * 0.35]); add(humanBody, new THREE.CylinderGeometry(0.35, 0.35, 0.14, 14), accMat, [0, 0.78, 0]); }
+    human.armSkin = c.top === 'top_01';
+    // 下の服・靴
+    for (const leg of [legL, legR]) {
+      if (c.bottom === 'bottom_02' || c.bottom === 'bottom_04') limb(leg, new THREE.CapsuleGeometry(0.1, 0.22, 3, 8), skinMat, -0.36);
+      if (c.bottom === 'bottom_03') limb(leg, box(0.08, 0.14, 0.12), legMat, -0.2, { x: leg === legL ? -0.1 : 0.1 });
+      const shoe = c.shoes === 'shoes_03' ? box(0.16, 0.1, 0.3) : c.shoes === 'shoes_04' ? box(0.15, 0.05, 0.3) : c.shoes === 'shoes_02' ? box(0.17, 0.22, 0.3) : box(0.17, 0.12, 0.3);
+      limb(leg, shoe, c.shoes === 'shoes_03' ? toon(0xa1887f) : shoeMat, c.shoes === 'shoes_02' ? -0.53 : -0.6, { z: 0.05 });
+    }
+    if (c.bottom === 'bottom_04') add(humanBody, new THREE.ConeGeometry(0.45, 0.45, 14, 1, true), legMat, [0, 0.62, 0]);
+    // アクセサリー
+    if (c.accessory === 'acc_02') { add(humanHead, new THREE.SphereGeometry(0.42, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.45), accMat, [0, 0.08, 0]); add(humanHead, new THREE.CylinderGeometry(0.28, 0.28, 0.03, 14), accMat, [0, 0.2, 0.28], [0.25, 0, 0]); }
+    if (c.accessory === 'acc_03') { add(humanHead, new THREE.TorusGeometry(0.4, 0.035, 6, 20), accMat, [0, 0.2, 0], [Math.PI / 2 - 0.2, 0, 0]); for (const s of [-1, 1]) add(humanHead, new THREE.CylinderGeometry(0.08, 0.08, 0.06, 12), new THREE.MeshBasicMaterial({ color: 0x80deea }), [s * 0.13, 0.25, 0.36], [Math.PI / 2 - 0.3, 0, 0]); }
+    if (c.accessory === 'acc_04') { add(humanBody, new THREE.TorusGeometry(0.25, 0.08, 6, 14), accMat, [0, 1.38, 0], [Math.PI / 2, 0, 0]); add(humanBody, box(0.12, 0.4, 0.05), accMat, [0.12, 1.15, 0.3]); }
+    if (c.accessory === 'acc_05') { for (const s of [-1, 1]) add(humanHead, new THREE.TorusGeometry(0.08, 0.015, 4, 14), accMat, [s * 0.13, 0, 0.39]); add(humanHead, box(0.1, 0.015, 0.015), accMat, [0, 0, 0.4]); }
+    if (c.accessory === 'acc_06') { add(humanHead, new THREE.TorusGeometry(0.42, 0.03, 4, 18, Math.PI), accMat, [0, 0.02, 0]); for (const s of [-1, 1]) add(humanHead, new THREE.CylinderGeometry(0.12, 0.12, 0.08, 12), accMat, [s * 0.4, 0, 0], [0, 0, Math.PI / 2]); }
+  }
 
   // ライダーの頭の飾り（style＝ライダーID）。はじめて使うときに作る
   const styles = {};
@@ -282,7 +364,7 @@ export function createCharacter({ body = 0x3949ab, skin = 0xffd7b5, hair = 0x3e2
   }
 
   function setLook({ mode = 'human', color, accentColor, armor = false, scale = 1, hornsOn = false, style = null, wings = false, cape = false, mane = false, halo = false, tails = 0,
-    tribe = null, role = null, pattern = null, patternColor, patternGlow = false }) {
+    tribe = null, role = null, pattern = null, patternColor, patternGlow = false, accent2, eyeColor }) {
     const isRider = mode === 'rider';
     // 怪人：種族の飾りと型の体形
     for (const [t, p] of Object.entries(tribeParts)) p.head.visible = p.body.visible = mode === 'kaijin' && t === tribe;
@@ -308,13 +390,32 @@ export function createCharacter({ body = 0x3949ab, skin = 0xffd7b5, hair = 0x3e2
     for (const k of Object.keys(extras)) if (k.startsWith('tails')) extras[k].visible = false;
     if (isRider && tails > 0) extra('tails' + tails, () => buildTails(tails)).visible = true;
     hairMesh.visible = eyes.visible = !isRider;
+    // 生身のキャラクリ：生身のときだけ服・髪型を出す。体型はライダーのときも同じ
+    const isHuman = mode === 'human' && !!human;
+    humanHead.visible = humanBody.visible = isHuman;
+    for (const p of limbParts) p.visible = isHuman;
+    if (isHuman && human.hair === 'hair_05') hairMesh.visible = false;
+    rig.scale.set(...(human && mode !== 'kaijin' ? human.scale : [1, 1, 1]));
+    for (const m of armMeshes) m.material = isHuman && human.armSkin ? skinMat : bodyMat;
+    if (mode !== 'human') head.scale.set(1, 1, 1); else if (human) setHumanColors();
     horns.visible = hornsOn;
     shoulders.visible = isRider && armor;
     if (color !== undefined) { bodyMat.color.set(color); helmMat.color.set(color); if (isRider || mode === 'kaijin') legMat.color.set(color).multiplyScalar(0.55); }
     else { bodyMat.color.set(body); legMat.color.set(0x37474f); }
     if (accentColor !== undefined) { accentMat.color.set(accentColor); visorMat.color.set(accentColor); shoulderMat.color.set(accentColor); }
-    if (mode === 'kaijin') skinMat.color.set(color ?? skin); else skinMat.color.set(skin);
+    if (mode === 'kaijin') skinMat.color.set(color ?? skin); else skinMat.color.set(human?.skin ?? skin);
+    if (isHuman) setHumanColors();
+    if (isRider && accent2 !== undefined) { legMat.color.set(accent2); beltMat.color.set(accent2); } // 差し色の2色目
+    else beltMat.color.set(0x263238);
+    eyeMat.color.set(mode === 'kaijin' && eyeColor !== undefined ? eyeColor : isHuman ? human.eyesColor : 0x111111);
     root.scale.setScalar(scale);
+  }
+  function setHumanColors() {
+    const c = human;
+    bodyMat.color.set(c.topColor); legMat.color.set(c.bottomColor); hairMat.color.set(c.hairColor);
+    skinMat.color.set(c.skin); shoeMat.color.set(c.shoesColor); accMat.color.set(c.accessoryColor);
+    const F = { face_02: [0.95, 1.1, 0.95], face_03: [1.08, 0.95, 1.02], face_04: [0.9, 1.05, 0.92], face_05: [1.08, 1, 1] };
+    head.scale.set(...(F[c.face] ?? [1, 1, 1]));
   }
 
   function update(dt, speed, onGround) {
@@ -332,11 +433,18 @@ export function createCharacter({ body = 0x3949ab, skin = 0xffd7b5, hair = 0x3e2
       legL.rotation.x = 0.4; legR.rotation.x = 0.2;
     }
 
-    if (anim.pose > 0) { // 変身ポーズ（腕を斜めに構える）
+    if (anim.pose > 0) { // 変身ポーズ（customize.rider.poses）
       anim.pose = Math.max(0, anim.pose - dt);
-      armR.rotation.x = -2.2; armR.rotation.z = -0.6;
-      armL.rotation.x = -0.4; armL.rotation.z = 0.5;
-      legL.rotation.x = legR.rotation.x = 0;
+      anim.poseT += dt;
+      const p = POSES[anim.poseStyle] ?? POSES.classic;
+      p(anim.poseT, { armL, armR, legL, legR, rig, headPivot });
+      if (anim.pose <= 0) { rig.rotation.set(0, 0, 0); headPivot.rotation.set(0, 0, 0); }
+    }
+    if (anim.flash > 0) { // マスクの目が光る
+      anim.flash = Math.max(0, anim.flash - dt);
+      visorMat.color.copy(anim.visorBase).lerp(WHITE, Math.min(1, anim.flash * 3));
+      helmet.children.forEach(ch => { if (ch.material === visorMat) ch.scale.setScalar(1 + anim.flash * 0.8); });
+      if (anim.flash <= 0) visorMat.color.copy(anim.visorBase);
     }
     if (anim.attack > 0) {
       anim.attack = Math.max(0, anim.attack - dt);
@@ -346,7 +454,7 @@ export function createCharacter({ body = 0x3949ab, skin = 0xffd7b5, hair = 0x3e2
       else if (anim.attackKind === 'punchL') { armL.rotation.x = -1.6 * k; rig.rotation.y = 0.3 * k; }
       else if (anim.attackKind === 'swing') { armR.rotation.x = -2.4 + 2.4 * t; rig.rotation.y = -0.6 + 1.2 * t; }
       else { legR.rotation.x = -1.7 * k; rig.rotation.x = -0.15 * k; }
-    } else { rig.rotation.y = 0; rig.rotation.x = 0; }
+    } else if (anim.pose <= 0) { rig.rotation.y = 0; rig.rotation.x = 0; }
 
     if (anim.hurt > 0) {
       anim.hurt = Math.max(0, anim.hurt - dt);
@@ -358,7 +466,9 @@ export function createCharacter({ body = 0x3949ab, skin = 0xffd7b5, hair = 0x3e2
     root, update, setLook, headPivot,
     playAttack(kind) { anim.attack = 0.25; anim.attackKind = kind; },
     playHurt() { anim.hurt = 0.2; bodyMat.emissive.setHex(0x661111); },
-    playPose(t) { anim.pose = t; },
+    playPose(t, style = 'classic') { anim.pose = t; anim.poseT = 0; anim.poseStyle = style; },
+    flashEyes(t = 0.5) { anim.visorBase = visorMat.color.clone(); anim.flash = t; },
+    setHuman, setEyeColor: (c) => eyeMat.color.set(c),
     // 凍っているときなどの色（emissive）。ダメージの赤い点滅が終わるとこの色に戻る
     setTint(c) {
       if (c === anim.tint) return;
@@ -383,17 +493,22 @@ function patternTexture(src) {
 }
 
 // フォームの look（data/riders.json）を setLook の引数にする
-export function riderLook(rider, form) {
+// settings：キャラクリのライダーの設定（差し色2色。メインの色は変えない）
+export function riderLook(rider, form, settings = null) {
   const L = form.look ?? {};
   const hx = (c) => (typeof c === 'string' ? parseInt(c.replace('#', ''), 16) : c);
-  return { mode: 'rider', color: hx(L.color), accentColor: hx(L.accent), armor: !!L.armor, style: rider?.id ?? null,
+  const acc = settings?.accent;
+  return { mode: 'rider', color: hx(L.color), accentColor: hx(acc?.[0] ?? L.accent), accent2: acc?.[1] ? hx(acc[1]) : undefined, armor: !!L.armor, style: rider?.id ?? null,
     wings: !!L.wings, cape: !!L.cape, mane: !!L.mane, halo: !!L.halo, tails: L.tails ?? 0 };
 }
 
 // 怪人の見た目（種族・型・模様）を setLook の引数にする
-export function kaijinLook(kaijin, stage, pattern, customize) {
+// settings：キャラクリの怪人の設定（体の色2色・模様・目の色）。文字なら模様のIDだけ（前の形）
+export function kaijinLook(kaijin, stage, settings, customize) {
   const hx = (c) => (typeof c === 'string' ? parseInt(c.replace('#', ''), 16) : c);
-  const p = customize?.kaijin?.patterns?.find(x => x.id === pattern);
-  return { mode: 'kaijin', color: hx(kaijin.color), accentColor: hx(kaijin.accent), hornsOn: true, scale: stage.scale,
-    tribe: kaijin.tribe, role: kaijin.role, pattern: p?.texture ?? null, patternColor: hx(kaijin.accent), patternGlow: !!p?.emissive };
+  const s = typeof settings === 'string' ? { pattern: settings } : (settings ?? {});
+  const p = customize?.kaijin?.patterns?.find(x => x.id === s.pattern);
+  const c1 = hx(s.colors?.[0] ?? kaijin.color), c2 = hx(s.colors?.[1] ?? kaijin.accent);
+  return { mode: 'kaijin', color: c1, accentColor: c2, hornsOn: true, scale: stage.scale, eyeColor: s.eyeColor ? hx(s.eyeColor) : undefined,
+    tribe: kaijin.tribe, role: kaijin.role, pattern: p?.texture ?? null, patternColor: c2, patternGlow: !!p?.emissive };
 }

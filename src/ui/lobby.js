@@ -1,8 +1,11 @@
-// ロビー：モード・陣営・ライダー（または怪人）・技の付け替え・人数・強さを選ぶ
+// ロビー：モード・陣営・ライダー（または怪人）・ステージ・人数・強さを選ぶ
+// 名前・見た目・技の付け替え・決め台詞はキャラクリ（ui/customize.js）で。ここは中身を見せるだけ
+import { currentCharacter, riderSettingsOf, kaijinSettingsOf, lookOf } from '../core/save.js';
 const KEY = 'rsr-lobby-v2';
 
-// handlers = { onStart(cfg), onHost(cfg), onJoin(cfg, code), onBackRoom(cfg) }
-export function createLobby(data, handlers) {
+// handlers = { onStart(cfg), onHost(cfg), onJoin(cfg, code), onBackRoom(cfg), onCustom(tab, riderId, kaijinId) }
+// store = { save }：キャラクリのセーブ
+export function createLobby(data, handlers, store = null) {
   const onStart = handlers.onStart;
   let inRoom = false, busy = false;
   const $ = (id) => document.getElementById(id);
@@ -63,38 +66,19 @@ export function createLobby(data, handlers) {
     }
   }
 
-  function chip(box, id, on, onClick, extra = '') {
-    const m = move(id);
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'chip' + (on ? ' on' : '');
-    b.innerHTML = `<b>${m.name}</b><small>${describe(m)}${extra}</small>`;
-    b.onclick = onClick;
-    box.appendChild(b);
-  }
-
-  function describe(m) {
-    const t = {
-      arc: '前方を斬る', multi: '連続攻撃', dash: '突進', leap: '飛びかかり', blink: '瞬間移動', area: '範囲攻撃', beam: 'ビーム',
-      projectile: '飛び道具', buff: '強化', heal: '回復', deploy: '設置', jump: '大ジャンプ', dive: '急降下', blink_behind: '背後へ移動',
-      blink_strike: '背後から攻撃', rewind: '時間を戻る'
-    }[m.shape] ?? '';
-    const parts = [t];
-    if (m.damage) parts.push(`威力${Math.round(m.damage * (m.hits ?? m.count ?? 1))}`);
-    if (m.stun) parts.push('しびれ');
-    if (m.burn) parts.push('やけど');
-    if (m.freeze) parts.push('凍らせる');
-    if (m.slow) parts.push('遅くする');
-    if (m.knockup) parts.push('打ち上げ');
-    if (m.pull) parts.push('引き寄せ');
-    if (m.blind) parts.push('目くらまし');
-    if (m.drain) parts.push('吸収');
-    if (m.kick) parts.push('キック');
-    if (m.cooldown) parts.push(`${m.cooldown}秒`);
-    return parts.join('・');
+  // キャラクリの中身を試合の設定に入れる
+  function fromSave() {
+    if (!store?.save) return;
+    const s = store.save;
+    const rs = riderSettingsOf(s, data, cfg.riderId), ks = kaijinSettingsOf(s, data, cfg.kaijinId);
+    cfg.name = currentCharacter(s).name;
+    cfg.skills = [...rs.skills]; cfg.finisher = rs.finisher;
+    cfg.kaijinFinisher = ks.finisher; cfg.kaijinPattern = ks.pattern;
+    cfg.look = lookOf(s, data, cfg.riderId, cfg.kaijinId);
   }
 
   function render() {
+    fromSave();
     seg('sel-mode', [['battle', 'バトル（NPC）'], ['online', 'オンライン'], ['training', 'トレーニング']], () => cfg.mode, v => cfg.mode = v);
     seg('sel-side', [['rider', 'ライダー'], ['kaijin', '怪人']], () => cfg.side, v => cfg.side = v);
     riderButtons();
@@ -115,8 +99,7 @@ export function createLobby(data, handlers) {
     const isRider = cfg.side === 'rider';
     $('field-rider').classList.toggle('hidden', !isRider);
     $('field-kaijin').classList.toggle('hidden', isRider);
-    $('rider-loadout').classList.toggle('hidden', !isRider);
-    $('kaijin-loadout').classList.toggle('hidden', isRider);
+
     $('battle-opts').classList.toggle('hidden', cfg.mode === 'training');
     const online = cfg.mode === 'online';
     $('online-box').classList.toggle('hidden', !online);
@@ -130,39 +113,33 @@ export function createLobby(data, handlers) {
       const forms = r.forms.filter(f => f.tier !== 'ultimate').map(f => `${f.name}（${f.weapon}）`).join(' / ');
       const ult = r.forms.find(f => f.tier === 'ultimate');
       $('char-desc').textContent = `${r.name}：${r.beast}の力のライダー。フォーム：${forms}${ult ? `　究極：${ult.name}（スーパーアイテムで）` : ''}`;
-      const sk = $('sel-skills'); sk.innerHTML = '';
-      for (const id of r.skills) {
-        const idx = cfg.skills.indexOf(id);
-        chip(sk, id, idx >= 0, () => {
-          const i = cfg.skills.indexOf(id);
-          if (i >= 0) { if (cfg.skills.length > 1) cfg.skills.splice(i, 1); }
-          else if (cfg.skills.length < 3) cfg.skills.push(id);
-          else { cfg.skills.shift(); cfg.skills.push(id); }
-          render();
-        }, idx >= 0 ? `　［${'QEC'[idx]}］` : '');
-      }
-      const fn = $('sel-finisher'); fn.innerHTML = '';
-      for (const id of r.finishers) chip(fn, id, cfg.finisher === id, () => { cfg.finisher = id; render(); });
+      const rs = cfg.look?.rider;
+      $('loadout-sum').innerHTML = `固有技：<b>${cfg.skills.map((id, i) => `${'QEC'[i]} ${esc(move(id).name)}`).join('　')}</b><br>必殺技：<b>${esc(move(cfg.finisher).name)}</b>` +
+        (rs ? `　ポーズ：${esc(data.customize.rider.poses.find(p => p.id === rs.pose)?.name ?? '')}　エフェクト：${esc(data.customize.rider.effects.find(p => p.id === rs.effect)?.name ?? '')}${rs.henshinLine ? `　台詞「${esc(rs.henshinLine)}」` : ''}` : '') +
+        '<br><small>技・見た目・変身演出はキャラクリで変える</small>';
     } else {
       const k = data.kaijinById[cfg.kaijinId];
       $('char-desc').textContent = `${k.name}：${k.stages.map(s => s.name).join(' → ')}。一般人やアイテムを吸収して進化する。${k.tribeTraitText ? `種族の特性：${k.tribeTraitText}` : ''}`;
-      const fn = $('sel-kfinisher'); fn.innerHTML = '';
-      for (const f of k.finishers) {
-        if (!k.finishers.some(x => x.base === cfg.kaijinFinisher)) cfg.kaijinFinisher = k.defaultFinisher;
-        chip(fn, f.base, cfg.kaijinFinisher === f.base, () => { cfg.kaijinFinisher = f.base; render(); }, `　→完全体：${move(f.perfect).name}`);
-      }
-      // 模様（チャレンジで解放するものは、まだ出さない）
-      seg('sel-pattern', data.customize.kaijin.patterns.filter(p => !p.unlock).map(p => [p.id, p.name]), () => cfg.kaijinPattern, v => cfg.kaijinPattern = v);
+      const ks = cfg.look?.kaijin;
+      $('loadout-sum').innerHTML = `必殺技：<b>${esc(move(cfg.kaijinFinisher).name)}</b>` +
+        (ks ? `　模様：${esc(data.customize.kaijin.patterns.find(p => p.id === ks.pattern)?.name ?? '')}　進化の演出：${esc(data.customize.kaijin.evolveEffects.find(p => p.id === ks.evolveEffect)?.name ?? '')}` : '') +
+        '<br><small>技・見た目・進化の演出はキャラクリで変える</small>';
     }
+    $('lobby-char').textContent = cfg.name || '名前なし（キャラクリでつける）';
     const ready = !isRider || cfg.skills.length === 3;
     $('start-btn').disabled = !ready;
     $('btn-host').disabled = $('btn-join').disabled = $('btn-back-room').disabled = busy || !ready;
     $('start-btn').textContent = ready ? '出撃！' : `固有技をあと${3 - cfg.skills.length}つ選んでね`;
   }
 
-  $('in-name').value = cfg.name ?? '';
-  $('in-name').oninput = (e) => { cfg.name = e.target.value.trim(); };
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch { /* 保存できなくても遊べる */ } return { ...cfg, skills: [...cfg.skills] }; };
+  const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  $('btn-custom').onclick = () => handlers.onCustom?.(cfg.side === 'kaijin' ? 'kaijin' : 'human', cfg.riderId, cfg.kaijinId);
+  const save = () => {
+    fromSave();
+    const { look, ...keep } = cfg; // ロビーの保存は選んだものだけ（見た目はキャラクリのセーブ）
+    try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch { /* 保存できなくても遊べる */ }
+    return { ...cfg, skills: [...cfg.skills] };
+  };
   $('start-btn').onclick = () => onStart(save());
   $('btn-host').onclick = () => handlers.onHost(save());
   $('btn-join').onclick = () => {
@@ -175,7 +152,9 @@ export function createLobby(data, handlers) {
 
   return {
     show(v) { $('lobby').classList.toggle('hidden', !v); if (v) render(); },
-    config: () => ({ ...cfg, skills: [...cfg.skills] }),
+    config: () => { fromSave(); return { ...cfg, skills: [...cfg.skills] }; },
+    setRider(id) { if (data.riderById[id]) cfg.riderId = id; },
+    setKaijin(id) { if (data.kaijinById[id]) cfg.kaijinId = id; },
     setInRoom(v) { inRoom = v; if (v) cfg.mode = 'online'; render(); },
     setBusy(v, text = '') { busy = v; $('online-msg').textContent = text; render(); }
   };

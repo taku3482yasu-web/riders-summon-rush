@@ -1,6 +1,8 @@
 // オンラインの部屋（PeerJS）：ホストが部屋を作り、参加者は部屋コードでつなぐ
 // 試合中のメッセージは onGame で受け取る（ホスト：操作、クライアント：状態）
 
+import { cleanLook } from '../core/save.js';
+
 let peerLib = null;
 async function loadPeer(url) {
   if (window.Peer) return window.Peer;
@@ -141,7 +143,11 @@ export async function joinRoom({ net, code, profile, onChange, onMessage, onErro
 // 届いたプロフィールは形を整えてから使う
 function cleanProfile(p = {}) {
   const str = (v, n) => String(v ?? '').slice(0, n);
+  // 見た目（look）は大きすぎなければそのまま持っておき、試合の前に fixProfile で中身を直す
+  let look = null;
+  try { look = p.look && typeof p.look === 'object' && JSON.stringify(p.look).length < 4000 ? JSON.parse(JSON.stringify(p.look)) : null; } catch { look = null; }
   return {
+    look,
     name: str(p.name, 10), side: p.side === 'kaijin' ? 'kaijin' : 'rider',
     riderId: str(p.riderId, 30), kaijinId: str(p.kaijinId, 30),
     skills: Array.isArray(p.skills) ? p.skills.slice(0, 3).map(s => str(s, 40)) : [],
@@ -159,6 +165,7 @@ export function fixProfile(data, p) {
   const k = data.kaijinById[out.kaijinId] ?? data.kaijin[0];
   out.kaijinId = k.id;
   if (!k.finishers.some(f => f.base === out.kaijinFinisher)) out.kaijinFinisher = k.defaultFinisher;
-  if (!data.customize?.kaijin?.patterns?.some(p => p.id === out.kaijinPattern && !p.unlock)) out.kaijinPattern = 'none';
+  if (!data.customize?.kaijin?.patterns?.some(p => p.id === out.kaijinPattern)) out.kaijinPattern = 'none';
+  out.look = cleanLook(out.look, data, out.riderId, out.kaijinId); // 文字は20文字まで、色は #rrggbb だけ
   return out;
 }

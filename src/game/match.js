@@ -94,7 +94,7 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
   const W = {
     scene, stage, stageData, data, balance, camera, hud, mode: config.mode, bossWarn: null,
     time: 0, elapsed: 0, fighters: [], enemies: [], rng,
-    effects: net ? net.wrapEffects(createEffects(scene)) : createEffects(scene), combat: createCombat(), ridersInMatch: [], zone: null, player: null, weather,
+    effects: net ? net.wrapEffects(createEffects(scene, data)) : createEffects(scene, data), combat: createCombat(), ridersInMatch: [], zone: null, player: null, weather,
     ended: false, trainingKills: 0
   };
   // お知らせの宛先（オンラインでは net が各プレイヤーへ送る）
@@ -144,14 +144,14 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
   }
 
   // 人間のプレイヤー（オフラインは自分だけ。オンラインは config.humans の全員、0番がホスト）
-  const humans = config.humans ?? [{ id: 'p0', name: config.name, side: config.side, riderId: config.riderId, kaijinId: config.kaijinId, skills: config.skills, finisher: config.finisher, kaijinFinisher: config.kaijinFinisher, kaijinPattern: config.kaijinPattern }];
+  const humans = config.humans ?? [{ id: 'p0', name: config.name, side: config.side, riderId: config.riderId, kaijinId: config.kaijinId, skills: config.skills, finisher: config.finisher, kaijinFinisher: config.kaijinFinisher, kaijinPattern: config.kaijinPattern, look: config.look }];
   const HUMAN_CLOTHES = [0xe53935, 0x1e88e5, 0x43a047, 0xfb8c00, 0x8e24aa, 0x00897b, 0xfdd835, 0x6d4c41, 0xd81b60, 0x3949ab, 0x7cb342, 0x546e7a];
   humans.forEach((h, i) => {
     const f = createFighter(W, {
       id: h.id, name: h.name || (i === 0 ? 'あなた' : `プレイヤー${i + 1}`), isPlayer: i === 0, kind: h.side,
       riderId: h.riderId, kaijinId: h.kaijinId,
       loadout: h.side === 'rider' ? { skills: h.skills, finisher: h.finisher } : { skills: [], finisher: h.kaijinFinisher, pattern: h.kaijinPattern ?? 'none' },
-      spawn: spotFor(i), facing: Math.PI, clothes: HUMAN_CLOTHES[i % HUMAN_CLOTHES.length]
+      spawn: spotFor(i), facing: Math.PI, clothes: HUMAN_CLOTHES[i % HUMAN_CLOTHES.length], look: h.look
     });
     f.human = true;
     if (h.side === 'rider') W.ridersInMatch.push(h.riderId);

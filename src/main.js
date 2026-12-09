@@ -10,6 +10,8 @@ import { createRoomUI } from './ui/roomui.js';
 import { hostRoom, joinRoom, fixProfile } from './net/room.js';
 import { createHostNet } from './net/hostnet.js';
 import { createClientView } from './net/clientview.js';
+import { createCustomize } from './ui/customize.js';
+import { loadSave } from './core/save.js';
 
 const $ = (id) => document.getElementById(id);
 const showError = (text) => {
@@ -41,7 +43,7 @@ addEventListener('resize', () => {
 
 const input = createInput(renderer.domElement);
 const hud = createHud(data);
-const controller = createPlayerController({ camera, input, balance: data.balance });
+const controller = createPlayerController({ camera, input, balance: data.balance, settings: () => store.save.settings });
 
 let match = null;        // オフライン・ホストの試合
 let clientView = null;   // クライアントの画面
@@ -51,10 +53,14 @@ let screen = 'lobby';    // lobby / room / play / results
 const online = () => !!room;
 const isHost = () => room?.role === 'host';
 const myId = () => (isHost() ? 'p0' : room?.id);
-const profileOf = (cfg) => ({ name: cfg.name, side: cfg.side, riderId: cfg.riderId, kaijinId: cfg.kaijinId, skills: cfg.skills, finisher: cfg.finisher, kaijinFinisher: cfg.kaijinFinisher, kaijinPattern: cfg.kaijinPattern });
+// 部屋に入るときに送るプロフィール（キャラクリの見た目と演出 look も）
+const profileOf = (cfg) => ({ name: cfg.name, side: cfg.side, riderId: cfg.riderId, kaijinId: cfg.kaijinId, skills: cfg.skills, finisher: cfg.finisher, kaijinFinisher: cfg.kaijinFinisher, kaijinPattern: cfg.kaijinPattern, look: cfg.look });
+
+// キャラクリのセーブ（customize.saveKey）
+const store = { save: loadSave(localStorage, data), storage: localStorage };
 
 function hideScreens() {
-  for (const id of ['lobby', 'room', 'results', 'overlay']) $(id).classList.add('hidden');
+  for (const id of ['lobby', 'room', 'results', 'overlay', 'custom']) $(id).classList.add('hidden');
 }
 function stopGame() {
   if (match) { match.dispose(); match = null; }
@@ -93,7 +99,19 @@ const lobby = createLobby(data, {
       showRoom();
     } catch (e) { lobby.setBusy(false, ''); showError(e.message); room = null; }
   },
-  onBackRoom: (cfg) => { room?.setProfile(profileOf(cfg)); showRoom(); }
+  onBackRoom: (cfg) => { room?.setProfile(profileOf(cfg)); showRoom(); },
+  onCustom: (tab, riderId, kaijinId) => { hideScreens(); customize.show(true, { tab, riderId, kaijinId }); }
+}, store);
+
+// ── キャラクリ ──
+store.onRider = (id) => lobby.setRider(id);
+store.onKaijin = (id) => lobby.setKaijin(id);
+const customize = createCustomize(data, store, {
+  onDone: () => {
+    customize.show(false);
+    if (room) room.setProfile(profileOf(lobby.config())); // 部屋にいるときは新しい見た目を送る
+    lobby.show(true);
+  }
 });
 
 // ── 部屋 ──
@@ -153,7 +171,7 @@ function startOnlineHost() {
   match = createMatch({ data, config, camera, hud, controller, onEnd: showResults, net });
   window.__match = match;
   const roster = match.W.fighters.map(f => ({
-    id: f.id, name: f.name, kind: f.kind, riderId: f.rider?.id, kaijinId: f.kaijin?.id, clothes: f.clothes, loadout: f.loadout, human: !!f.human
+    id: f.id, name: f.name, kind: f.kind, riderId: f.rider?.id, kaijinId: f.kaijin?.id, clothes: f.clothes, loadout: f.loadout, human: !!f.human, look: f.look
   }));
   room.broadcast({ t: 'start', roster, stageId: match.W.stageData.id, weatherId: match.W.weather?.id ?? null });
   enterPlay(false);

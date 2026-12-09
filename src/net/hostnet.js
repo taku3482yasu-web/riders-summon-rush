@@ -34,6 +34,7 @@ export function createHostNet({ room, net, humans }) {
       for (const name of FX_NAMES) w[name] = (...args) => { fx[name](...args); all(['fx', name, ...args]); };
       w.crest = (target, color, life) => { fx.crest(target, color, life); all(['cr', idx(target), color, life]); };
       w.beast = (target, color, life) => { fx.beast(target, color, life); all(['bs', idx(target), color, life]); };
+      w.henshin = (target, info) => { fx.henshin(target, info); all(['hs', idx(target), info]); }; // 演出は各自のパソコンで、その人の設定で
       return w;
     },
     attach(world) {

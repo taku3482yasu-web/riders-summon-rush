@@ -1,8 +1,11 @@
 // 技や変身の見た目（光の輪・ビーム・弾・クレスト）
 import * as THREE from 'three';
+import { createHenshin } from './henshin.js';
 
-export function createEffects(scene) {
+// data を渡すと変身演出（henshin）も使える。opts.sound は音（4-10 でつなぐ）
+export function createEffects(scene, data = null, opts = {}) {
   const list = [];
+  const hs = data ? createHenshin(scene, data, opts) : null;
   const basic = (color, opacity = 0.8) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
 
   function add(mesh, life, onUpdate) {
@@ -95,7 +98,11 @@ export function createEffects(scene) {
       m.position.set(x, y + 3, z);
       add(m, 0.6, (e, k) => { m.material.opacity = 0.6 * (1 - k); m.scale.x = m.scale.z = 1 + k; });
     },
+    // 変身・フォームチェンジ・進化・必殺技の演出（render/henshin.js）
+    henshin(target, info) { hs?.play(target, info); },
+    henshinActive: () => hs?.active ?? 0,
     update(dt) {
+      hs?.update(dt);
       for (let i = list.length - 1; i >= 0; i--) {
         const e = list[i];
         e.life -= dt;
