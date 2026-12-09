@@ -14,7 +14,7 @@ export function createHud(data) {
     actRow: $('act-row'), actFill: $('act-fill'), actText: $('act-text'),
     slots: [...document.querySelectorAll('#hud-skills .slot')], gaugeFill: $('gauge-fill'), finName: $('finisher-name'),
     weapons: $('inv-weapons'), capsules: $('inv-capsules'), supports: $('inv-supports'),
-    prompt: $('prompt'), spectate: $('spectate'), layer: $('damage-layer'), map: $('minimap'), blind: $('blind-layer')
+    prompt: $('prompt'), spectate: $('spectate'), layer: $('damage-layer'), map: $('minimap'), blind: $('blind-layer'), frame: $('hud-frame')
   };
   const ctx = el.map.getContext('2d');
   let stage = null, bg = null, sx = 1, sz = 1, noticeTimer = 0, last = {};
@@ -201,6 +201,14 @@ export function createHud(data) {
     const blind = f.alive && !info.spectating && f.isBlind?.();
     el.blind.style.opacity = blind ? 0.85 : 0;
 
+    // 一人称の枠（変身中だけ。ライダーはライダーごと、怪人は系統ごと）
+    const frames = W.data?.customize?.hudFrames ?? {};
+    const key = info.firstPerson && f.alive && !info.spectating
+      ? (f.mode === 'rider' ? f.rider?.id : f.mode === 'kaijin' ? f.kaijin?.tribe : null) : null;
+    const src = key ? frames[key] : null;
+    if (src) { if (el.frame.getAttribute('src') !== src) el.frame.src = src; el.frame.classList.remove('hidden'); }
+    else el.frame.classList.add('hidden');
+
     drawMinimap(W, f);
     if (noticeTimer > 0) { noticeTimer -= dt; if (noticeTimer <= 0) el.notice.style.opacity = 0; }
   }
@@ -229,6 +237,6 @@ export function createHud(data) {
   return {
     setStage, update, damageNumber, feed,
     notice(text) { el.notice.textContent = text; el.notice.style.opacity = 1; noticeTimer = 2.2; },
-    show(v) { el.root.classList.toggle('hidden', !v); if (!v) el.blind.style.opacity = 0; }
+    show(v) { el.root.classList.toggle('hidden', !v); if (!v) { el.blind.style.opacity = 0; el.frame.classList.add('hidden'); } }
   };
 }

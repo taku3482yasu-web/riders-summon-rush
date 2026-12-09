@@ -275,7 +275,7 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
 
     const area = areaAt(stage.areaRects, player.pos.x, player.pos.z);
     if (area && area.id !== lastArea && player.alive) { lastArea = area.id; hud.notice(area.name); }
-    hud.update(dt, W, player.alive ? player : (spectate ?? player), { area: area?.name, spectating: !player.alive && config.mode === 'battle', alive: aliveCount() });
+    hud.update(dt, W, player.alive ? player : (spectate ?? player), { area: area?.name, spectating: !player.alive && config.mode === 'battle', alive: aliveCount(), firstPerson: !!controller.state?.firstPerson });
 
     net?.afterStep(W, dt);
     if (endTimer > 0) { endTimer -= dt; if (endTimer <= 0) finish(); }

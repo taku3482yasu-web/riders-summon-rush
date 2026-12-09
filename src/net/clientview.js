@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { buildStage, areaAt } from '../render/world.js';
 import { createEffects } from '../render/effects.js';
-import { createCharacter } from '../render/character.js';
+import { createCharacter, riderLook } from '../render/character.js';
 import { createBar } from '../render/bars.js';
 import { boxWithEdges } from '../render/toon.js';
 import { createItems } from '../game/items.js';
@@ -78,7 +78,7 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
     if (key === g.lookKey) return;
     g.lookKey = key;
     const m = g.model;
-    if (g.mode === 'rider' && g.form) m.setLook({ mode: 'rider', color: hex(g.form.look.color), accentColor: hex(g.form.look.accent), armor: !!g.form.look.armor });
+    if (g.mode === 'rider' && g.form) m.setLook(riderLook(g.rider ?? data.riderById[g.riderId], g.form));
     else if (g.mode === 'kaijin') m.setLook({ mode: 'kaijin', color: hex(g.kaijin.color), accentColor: hex(g.kaijin.accent), hornsOn: true, scale: g.stage().scale });
     else if (g.mode === 'human') m.setLook({ mode: 'human', accentColor: hex(g.rider.color) });
     const s = g.mode === 'kaijin' ? g.stage().scale : 1;
@@ -331,7 +331,7 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
 
     const area = areaAt(stage.areaRects, me.pos.x, me.pos.z);
     if (area && area.id !== lastArea && me.alive) { lastArea = area.id; hud.notice(area.name); }
-    hud.update(dt, V, view, { area: area?.name, spectating: !me.alive, alive: aliveCount, online: true });
+    hud.update(dt, V, view, { area: area?.name, spectating: !me.alive, alive: aliveCount, online: true, firstPerson: !!controller.state?.firstPerson });
   }
 
   function dispose() {

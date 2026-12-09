@@ -3,6 +3,54 @@
 import * as THREE from 'three';
 import { toon, withOutline } from './toon.js';
 
+// ── ライダーごとの頭の飾り（召喚獣のシルエットで誰か分かるように。ここだけライダーのIDで分ける）──
+// part(geo, mat, [x,y,z], [rx,ry,rz]) で頭（ヘルメット）に部品を足す。m.helm＝本体の色、m.visor＝差し色
+const cone = (r, h, seg = 8) => new THREE.ConeGeometry(r, h, seg);
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const HELMET_STYLES = {
+  homura(part, m) { // 火竜：後ろへ流れる2本角と、頭のひれ
+    for (const s of [-1, 1]) part(cone(0.07, 0.5), m.visor, [s * 0.2, 0.32, -0.12], [-1.0, 0, s * -0.3]);
+    part(box(0.04, 0.22, 0.4), m.helm, [0, 0.42, -0.02], [0.3, 0, 0]);
+  },
+  raiden(part, m) { // 雷鳥：稲妻形の2本のアンテナ
+    for (const s of [-1, 1]) {
+      part(box(0.05, 0.3, 0.05), m.visor, [s * 0.16, 0.5, 0.1], [0.2, 0, s * -0.5]);
+      part(box(0.05, 0.25, 0.05), m.visor, [s * 0.3, 0.7, 0.13], [0.2, 0, s * 0.6]);
+    }
+  },
+  hyourou(part, m) { // 白狼：立った耳と、前に出た口元
+    for (const s of [-1, 1]) part(cone(0.1, 0.3, 4), m.helm, [s * 0.22, 0.42, -0.02], [0, 0, s * -0.25]);
+    part(box(0.26, 0.14, 0.2), m.helm, [0, -0.12, 0.38], [0, 0, 0]);
+  },
+  shippuu(part, m) { // 大鷲：くちばしと、後ろの羽根飾り
+    part(cone(0.1, 0.3, 6), m.visor, [0, -0.02, 0.5], [Math.PI / 2, 0, 0]);
+    for (let i = -1; i <= 1; i++) part(box(0.04, 0.4, 0.12), m.helm, [i * 0.1, 0.38, -0.25], [-0.8, 0, i * -0.3]);
+  },
+  tekki(part, m) { // 機甲カブト：前に突き出た大きな角
+    part(cone(0.1, 0.6, 6), m.visor, [0, 0.38, 0.32], [0.9, 0, 0]);
+    part(box(0.5, 0.08, 0.3), m.helm, [0, 0.3, 0.05], [0, 0, 0]);
+  },
+  oboro(part, m) { // 黒狐：細長い耳と、目元の帯
+    for (const s of [-1, 1]) part(cone(0.07, 0.45, 4), m.helm, [s * 0.18, 0.5, -0.04], [0, 0, s * -0.15]);
+    part(box(0.7, 0.07, 0.1), m.visor, [0, 0.12, 0.36], [0, 0, 0]);
+  },
+  soumei(part, m) { // 歌う鯨：頭の上の背びれと、丸い目
+    part(box(0.05, 0.3, 0.4), m.helm, [0, 0.45, -0.1], [-0.4, 0, 0]);
+    for (const s of [-1, 1]) part(new THREE.CircleGeometry(0.09, 12), m.visor, [s * 0.15, 0.03, 0.41], [0, 0, 0]);
+  },
+  gouga(part, m) { // 獅子：丸い耳と、太いあご
+    for (const s of [-1, 1]) part(new THREE.SphereGeometry(0.09, 8, 6), m.helm, [s * 0.3, 0.32, 0], [0, 0, 0]);
+    part(box(0.36, 0.12, 0.2), m.helm, [0, -0.2, 0.32], [0, 0, 0]);
+  },
+  seiun(part, m) { // 流星の天馬：額の1本角と星
+    part(cone(0.05, 0.45, 6), m.visor, [0, 0.42, 0.3], [0.6, 0, 0]);
+    part(new THREE.OctahedronGeometry(0.08), m.visor, [0, 0.62, -0.1], [0, 0, 0]);
+  },
+  kokumei(part, m) { // 環の大蛇：頭の後ろに広がるフード
+    part(new THREE.SphereGeometry(0.5, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), m.helm, [0, 0, -0.18], [-Math.PI / 2, 0, 0], [1, 1.2, 0.35]);
+  }
+};
+
 export function createCharacter({ body = 0x3949ab, skin = 0xffd7b5, hair = 0x3e2723, accent = 0xffffff, outline = true } = {}) {
   const ol = (m) => (outline ? withOutline(m) : m);
   const root = new THREE.Group();
@@ -107,9 +155,88 @@ export function createCharacter({ body = 0x3949ab, skin = 0xffd7b5, hair = 0x3e2
 
   const anim = { walk: 0, attack: 0, attackKind: 'punchR', hurt: 0, pose: 0, tint: 0 };
 
-  function setLook({ mode = 'human', color, accentColor, armor = false, scale = 1, hornsOn = false }) {
+  // ライダーの頭の飾り（style＝ライダーID）。はじめて使うときに作る
+  const styles = {};
+  function helmetStyle(id) {
+    if (!id || !HELMET_STYLES[id]) return null;
+    if (!styles[id]) {
+      const g = new THREE.Group();
+      const part = (geo, mat, p, r, s) => {
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(...p); mesh.rotation.set(...r);
+        if (s) mesh.scale.set(...s);
+        g.add(mesh);
+        return mesh;
+      };
+      HELMET_STYLES[id](part, { helm: helmMat, visor: visorMat });
+      helmet.add(g);
+      styles[id] = g;
+    }
+    return styles[id];
+  }
+
+  // 強化・究極フォームの飾り（翼・マント・たてがみ・尻尾・後光）。はじめて使うときに作る
+  const extras = {};
+  function extra(name, build) {
+    if (!extras[name]) { extras[name] = build(); }
+    return extras[name];
+  }
+  const buildWings = () => {
+    const g = new THREE.Group();
+    for (const s of [-1, 1]) {
+      const w = ol(new THREE.Mesh(box(0.06, 0.95, 0.55), shoulderMat));
+      w.position.set(s * 0.42, 1.3, -0.32);
+      w.rotation.set(-0.3, 0, s * -0.75);
+      g.add(w);
+    }
+    rig.add(g);
+    return g;
+  };
+  const buildCape = () => {
+    const c = new THREE.Mesh(box(0.72, 1.05, 0.04), shoulderMat);
+    c.position.set(0, 0.85, -0.36);
+    c.rotation.x = 0.15;
+    rig.add(c);
+    return c;
+  };
+  const buildMane = () => {
+    const m = ol(new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.13, 8, 20), shoulderMat));
+    m.position.z = -0.08;
+    headPivot.add(m);
+    return m;
+  };
+  const buildHalo = () => {
+    const h = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.035, 6, 32), visorMat);
+    h.position.set(0, 0.15, -0.3);
+    headPivot.add(h);
+    return h;
+  };
+  const buildTails = (n) => {
+    const g = new THREE.Group();
+    for (let i = 0; i < n; i++) {
+      const a = n > 1 ? (i / (n - 1) - 0.5) * 2.2 : 0;
+      const t = ol(new THREE.Mesh(cone(0.09, 0.8, 6), shoulderMat));
+      t.position.set(Math.sin(a) * 0.25, 0.75, -0.3 - Math.cos(a) * 0.15);
+      t.rotation.set(-1.1, 0, -a * 0.6);
+      g.add(t);
+    }
+    rig.add(g);
+    return g;
+  };
+
+  function setLook({ mode = 'human', color, accentColor, armor = false, scale = 1, hornsOn = false, style = null, wings = false, cape = false, mane = false, halo = false, tails = 0 }) {
     const isRider = mode === 'rider';
     helmet.visible = isRider;
+    for (const [id, g] of Object.entries(styles)) g.visible = isRider && id === style;
+    const st = isRider ? helmetStyle(style) : null;
+    if (st) st.visible = true;
+    antenna.visible = isRider && !st; // 飾りのないライダーだけアンテナ
+    if (isRider && wings) extra('wings', buildWings).visible = true; else if (extras.wings) extras.wings.visible = false;
+    if (isRider && cape) extra('cape', buildCape).visible = true; else if (extras.cape) extras.cape.visible = false;
+    if (isRider && mane) extra('mane', buildMane).visible = true; else if (extras.mane) extras.mane.visible = false;
+    if (isRider && halo) extra('halo', buildHalo).visible = true; else if (extras.halo) extras.halo.visible = false;
+    for (const k of Object.keys(extras)) if (k.startsWith('tails')) extras[k].visible = false;
+    if (isRider && tails > 0) extra('tails' + tails, () => buildTails(tails)).visible = true;
     hairMesh.visible = eyes.visible = !isRider;
     horns.visible = hornsOn;
     shoulders.visible = isRider && armor;
@@ -165,4 +292,12 @@ export function createCharacter({ body = 0x3949ab, skin = 0xffd7b5, hair = 0x3e2
     },
     showMark(v) { mark.visible = v; if (v) mark.rotation.y += 0.1; }
   };
+}
+
+// フォームの look（data/riders.json）を setLook の引数にする
+export function riderLook(rider, form) {
+  const L = form.look ?? {};
+  const hx = (c) => (typeof c === 'string' ? parseInt(c.replace('#', ''), 16) : c);
+  return { mode: 'rider', color: hx(L.color), accentColor: hx(L.accent), armor: !!L.armor, style: rider?.id ?? null,
+    wings: !!L.wings, cape: !!L.cape, mane: !!L.mane, halo: !!L.halo, tails: L.tails ?? 0 };
 }

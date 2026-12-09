@@ -5,7 +5,7 @@
 //            weaponNext, capsuleSelect }
 import * as THREE from 'three';
 import { groundHeightAt, resolveWalls, clampToMap } from '../core/physics.js';
-import { createCharacter } from '../render/character.js';
+import { createCharacter, riderLook } from '../render/character.js';
 import { createBar } from '../render/bars.js';
 import * as R from '../core/rules.js';
 import { executeMove, meleeSwing, fireProjectile, dealHit, hostilesOf, autoFireAt, inSmoke } from './combat.js';
@@ -600,7 +600,7 @@ export function createFighter(W, cfg) {
     const key = `${f.mode}|${f.form?.id ?? ''}|${f.step}`;
     if (key !== f.lookKey) {
       f.lookKey = key;
-      if (f.mode === 'rider') model.setLook({ mode: 'rider', color: hex(f.form.look.color), accentColor: hex(f.form.look.accent), armor: !!f.form.look.armor });
+      if (f.mode === 'rider') model.setLook(riderLook(rider, f.form));
       else if (f.mode === 'kaijin') model.setLook({ mode: 'kaijin', color: hex(kaijin.color), accentColor: hex(kaijin.accent), hornsOn: true, scale: f.stage().scale });
       else if (f.mode === 'human') model.setLook({ mode: 'human', accentColor: hex(rider.color) });
       f.radius = 0.5 * (f.mode === 'kaijin' ? f.stage().scale : 1);
