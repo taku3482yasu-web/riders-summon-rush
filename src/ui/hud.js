@@ -1,5 +1,6 @@
 // 対戦中の画面表示（HP・変身のHP・技・持ち物・ミニマップ・お知らせ・撃破ログ・ダメージの数字）
 import * as THREE from 'three';
+import { formLabel } from '../core/rules.js';
 
 const ACTION_NAME = { transform: '変身中', formChange: 'フォームチェンジ中', evolve: '進化中', support: 'アイテム使用中', absorb: '吸収中' };
 
@@ -83,7 +84,7 @@ export function createHud(data) {
   const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   function modeLabel(f) {
-    if (f.mode === 'rider') return `${f.rider.name}・${f.form.name}フォーム`;
+    if (f.mode === 'rider') return `${f.rider.name}・${formLabel(f.form)}`;
     if (f.mode === 'kaijin') return `${f.kaijin.name}・${f.stage().name}`;
     if (f.mode === 'dead') return '脱落';
     return f.rider ? `生身（${f.rider.name}のドライバー）` : '生身';

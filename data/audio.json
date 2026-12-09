@@ -1,0 +1,93 @@
+{
+ "se": {
+  "hit_light": "assets/audio/se/hit_light.mp3",
+  "hit_heavy": "assets/audio/se/hit_heavy.mp3",
+  "slash": "assets/audio/se/slash.mp3",
+  "punch": "assets/audio/se/punch.mp3",
+  "shot": "assets/audio/se/shot.mp3",
+  "beam": "assets/audio/se/beam.mp3",
+  "explosion": "assets/audio/se/explosion.mp3",
+  "pickup": "assets/audio/se/pickup.mp3",
+  "rescue": "assets/audio/se/rescue.mp3",
+  "absorb": "assets/audio/se/absorb.mp3",
+  "crest": "assets/audio/se/crest.mp3",
+  "evolve": "assets/audio/se/evolve.mp3",
+  "detransform": "assets/audio/se/detransform.mp3",
+  "gauge_full": "assets/audio/se/gauge_full.mp3",
+  "finisher": "assets/audio/se/finisher.mp3",
+  "zone_warn": "assets/audio/se/zone_warn.mp3",
+  "boss_warn": "assets/audio/se/boss_warn.mp3",
+  "boss_roar": "assets/audio/se/boss_roar.mp3",
+  "gate_break": "assets/audio/se/gate_break.mp3",
+  "ui_click": "assets/audio/se/ui_click.mp3",
+  "ui_select": "assets/audio/se/ui_select.mp3",
+  "countdown": "assets/audio/se/countdown.mp3",
+  "victory": "assets/audio/se/victory.mp3",
+  "defeat": "assets/audio/se/defeat.mp3",
+  "freeze": "assets/audio/se/freeze.mp3",
+  "heal": "assets/audio/se/heal.mp3",
+  "voice_ha": "assets/audio/se/voice_ha.mp3",
+  "voice_ou": "assets/audio/se/voice_ou.mp3",
+  "voice_seiya": "assets/audio/se/voice_seiya.mp3"
+ },
+ "bgm": {
+  "lobby": "assets/audio/bgm/lobby.mp3",
+  "city": "assets/audio/bgm/city.mp3",
+  "quarry": "assets/audio/bgm/quarry.mp3",
+  "forest": "assets/audio/bgm/forest.mp3",
+  "boss": "assets/audio/bgm/boss.mp3",
+  "results": "assets/audio/bgm/results.mp3"
+ },
+ "standby": {
+  "electronic": "assets/audio/standby/electronic.mp3",
+  "drum": "assets/audio/standby/drum.mp3",
+  "bell": "assets/audio/standby/bell.mp3",
+  "whistle": "assets/audio/standby/whistle.mp3",
+  "heartbeat": "assets/audio/standby/heartbeat.mp3"
+ },
+ "henshin": {
+  "henshin_1": "assets/audio/henshin/henshin_1.mp3",
+  "henshin_2": "assets/audio/henshin/henshin_2.mp3",
+  "henshin_3": "assets/audio/henshin/henshin_3.mp3",
+  "henshin_4": "assets/audio/henshin/henshin_4.mp3",
+  "henshin_5": "assets/audio/henshin/henshin_5.mp3"
+ },
+ "volumes": {
+  "bgm": 0.5,
+  "se": 0.8,
+  "voice": 0.8
+ },
+ "license": "すべてこのキットのために合成した自作の音（作者：Claude、利用自由）",
+ "loops": {
+  "note": "MP3は頭と終わりにわずかな無音が入るので、ループは AudioBufferSourceNode の loopStart / loopEnd（秒）で指定する",
+  "standby": {
+   "loopStart": 0,
+   "loopEnd": 2.0
+  },
+  "bgm": {
+   "lobby": {
+    "loopStart": 0,
+    "loopEnd": 38.4
+   },
+   "city": {
+    "loopStart": 0,
+    "loopEnd": 41.143
+   },
+   "quarry": {
+    "loopStart": 0,
+    "loopEnd": 45.0
+   },
+   "forest": {
+    "loopStart": 0,
+    "loopEnd": 35.556
+   },
+   "boss": {
+    "loopStart": 0,
+    "loopEnd": 35.122
+   },
+   "results": {
+    "loop": false
+   }
+  }
+ }
+}

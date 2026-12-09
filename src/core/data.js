@@ -1,6 +1,6 @@
 // ゲームの中身（JSON）を読み込み、書き間違いがないか確かめる
 
-const FILES = ['balance', 'stages', 'riders', 'moves', 'kaijin', 'items', 'enemies', 'net'];
+const FILES = ['balance', 'stages', 'riders', 'moves', 'kaijin', 'items', 'enemies', 'net', 'customize', 'challenges', 'audio'];
 
 async function loadJson(name) {
   const res = await fetch(`data/${name}.json`, { cache: 'no-store' });
@@ -42,5 +42,11 @@ export function validate(data) {
     for (const f of k.finishers) for (const id of [f.base, f.perfect]) if (!has(id)) out.push(`${k.id}: 必殺技 ${id} がない`);
     for (const id of Object.values(k.absorbMoves)) if (!has(id)) out.push(`${k.id}: 吸収技 ${id} がない`);
   }
+  // フェーズ4（くわしいチェックは tools/check-data.mjs）
+  const TIERS = 'base,alt,alt,enhanced,ultimate';
+  for (const r of data.riders) if (r.forms.map(f => f.tier).join(',') !== TIERS) out.push(`${r.id}: フォームの並びが ${TIERS} ではない`);
+  if ((data.items.spawn.capsuleTiers?.normal ?? []).includes('ultimate')) out.push('究極のカプセルが出る設定になっている');
+  for (const e of data.enemies) if (!['mob', 'boss'].includes(e.kind)) out.push(`${e.id}: kind が mob / boss ではない`);
+  for (const r of data.riders) if (data.customize && !data.customize.crests?.[r.id]) out.push(`${r.id}: クレスト画像がない`);
   return out;
 }

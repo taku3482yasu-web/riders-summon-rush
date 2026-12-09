@@ -5,6 +5,22 @@ export function canUseCapsule(driverId, capsule) {
   return !!capsule && capsule.riderId === driverId;
 }
 
+// カプセルにしてよいフォーム（grade：normal＝基本・別フォーム、rare＝強化。究極のカプセルは作らない）
+export function capsuleForms(items, rider, grade) {
+  const tiers = items.spawn.capsuleTiers?.[grade] ?? (grade === 'rare' ? ['enhanced'] : ['base', 'alt']);
+  return rider.forms.filter(f => tiers.includes(f.tier));
+}
+
+// ジャンプ力とクールタイムの倍率（stats.jump / stats.cooldown。無いときは1）
+export function statMult(rider, form, key) {
+  return (rider?.stats?.[key] ?? 1) * (form?.stats?.[key] ?? 1);
+}
+
+// HUD に出すフォーム名（究極は「焔極」のように名前だけ）
+export function formLabel(form) {
+  return form.tier === 'ultimate' ? form.name : `${form.name}フォーム`;
+}
+
 // 装着武器か
 export function isArmamentFor(driverId, weapon) {
   return !!weapon && weapon.type === 'armament' && weapon.riderId === driverId;

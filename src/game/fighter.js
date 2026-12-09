@@ -332,7 +332,7 @@ export function createFighter(W, cfg) {
     const move = data.moveById[id];
     if (!move) return false;
     executeMove(W, f, move, opts);
-    if (cdKey) f.cd[cdKey] = move.cooldown ?? 10;
+    if (cdKey) f.cd[cdKey] = (move.cooldown ?? 10) * (f.mode === 'rider' ? R.statMult(rider, f.form, 'cooldown') : 1);
     anim('playAttack', move.kick ? 'kick' : (move.shape === 'projectile' || move.shape === 'beam' ? 'punchR' : 'swing'));
     return true;
   }
@@ -391,7 +391,7 @@ export function createFighter(W, cfg) {
       }
       if (ctrl.lockFace) f.facing = ctrl.faceYaw;
       f.speedNow = moving ? speed : 0;
-      if (f.onGround && ctrl.jump) { f.velY = balance.jumpSpeed; f.onGround = false; }
+      if (f.onGround && ctrl.jump) { f.velY = balance.jumpSpeed * (f.mode === 'rider' ? R.statMult(rider, f.form, 'jump') : 1); f.onGround = false; }
 
       const aim = () => { f.facing = ctrl.faceYaw; };
       const busy = !!f.action;
@@ -431,7 +431,7 @@ export function createFighter(W, cfg) {
         if (f.cd.formChange > 0) { W.tell(f, `フォームチェンジまで あと${Math.ceil(f.cd.formChange)}秒`); }
         else {
           const w = f.weapon(), cap = f.capsules[f.cIdx];
-          const ok = (R.isArmamentFor(rider.id, w) && f.form.tier !== 'enhanced' && startFormChange(w))
+          const ok = (R.isArmamentFor(rider.id, w) && (f.form.tier === 'base' || f.form.tier === 'alt') && startFormChange(w))
             || (R.canUseCapsule(rider.id, cap) && startFormChange(cap));
           if (!ok) W.tell(f, 'チェンジに使えるカプセルがない');
         }

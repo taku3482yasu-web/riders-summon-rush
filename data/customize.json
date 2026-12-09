@@ -1,0 +1,487 @@
+{
+ "character": {
+  "maxSaved": 3,
+  "body": [
+   {
+    "id": "slim",
+    "name": "細め",
+    "scale": [
+     0.9,
+     1.0,
+     0.9
+    ]
+   },
+   {
+    "id": "normal",
+    "name": "普通",
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   {
+    "id": "sturdy",
+    "name": "がっしり",
+    "scale": [
+     1.15,
+     0.98,
+     1.1
+    ]
+   }
+  ],
+  "skinColors": [
+   "#ffe0c4",
+   "#ffd7b5",
+   "#f1c27d",
+   "#e0ac69",
+   "#c68642",
+   "#8d5524"
+  ],
+  "face": [
+   {
+    "id": "face_01",
+    "name": "まる"
+   },
+   {
+    "id": "face_02",
+    "name": "たまご"
+   },
+   {
+    "id": "face_03",
+    "name": "しかく"
+   },
+   {
+    "id": "face_04",
+    "name": "ほそ"
+   },
+   {
+    "id": "face_05",
+    "name": "ほっぺ"
+   },
+   {
+    "id": "face_06",
+    "name": "きりっと"
+   }
+  ],
+  "eyes": [
+   {
+    "id": "eyes_01",
+    "name": "ふつう"
+   },
+   {
+    "id": "eyes_02",
+    "name": "つり目"
+   },
+   {
+    "id": "eyes_03",
+    "name": "たれ目"
+   },
+   {
+    "id": "eyes_04",
+    "name": "大きい"
+   },
+   {
+    "id": "eyes_05",
+    "name": "細い"
+   },
+   {
+    "id": "eyes_06",
+    "name": "キラキラ"
+   }
+  ],
+  "hair": [
+   {
+    "id": "hair_01",
+    "name": "短髪"
+   },
+   {
+    "id": "hair_02",
+    "name": "ツンツン"
+   },
+   {
+    "id": "hair_03",
+    "name": "前髪ぱっつん"
+   },
+   {
+    "id": "hair_04",
+    "name": "ポニーテール"
+   },
+   {
+    "id": "hair_05",
+    "name": "ボブ"
+   },
+   {
+    "id": "hair_06",
+    "name": "ロング"
+   },
+   {
+    "id": "hair_07",
+    "name": "オールバック",
+    "unlock": "challenge_10stars"
+   },
+   {
+    "id": "hair_08",
+    "name": "お団子",
+    "unlock": "bossrush_clear"
+   }
+  ],
+  "top": [
+   {
+    "id": "top_01",
+    "name": "Tシャツ"
+   },
+   {
+    "id": "top_02",
+    "name": "パーカー"
+   },
+   {
+    "id": "top_03",
+    "name": "ジャケット"
+   },
+   {
+    "id": "top_04",
+    "name": "学ラン"
+   },
+   {
+    "id": "top_05",
+    "name": "ライダースーツ",
+    "unlock": "survival_wave10"
+   },
+   {
+    "id": "top_06",
+    "name": "着物",
+    "unlock": "challenge_20stars"
+   }
+  ],
+  "bottom": [
+   {
+    "id": "bottom_01",
+    "name": "ジーンズ"
+   },
+   {
+    "id": "bottom_02",
+    "name": "ハーフパンツ"
+   },
+   {
+    "id": "bottom_03",
+    "name": "カーゴ"
+   },
+   {
+    "id": "bottom_04",
+    "name": "スカート"
+   }
+  ],
+  "shoes": [
+   {
+    "id": "shoes_01",
+    "name": "スニーカー"
+   },
+   {
+    "id": "shoes_02",
+    "name": "ブーツ"
+   },
+   {
+    "id": "shoes_03",
+    "name": "下駄"
+   },
+   {
+    "id": "shoes_04",
+    "name": "サンダル"
+   }
+  ],
+  "accessory": [
+   {
+    "id": "acc_01",
+    "name": "なし"
+   },
+   {
+    "id": "acc_02",
+    "name": "帽子"
+   },
+   {
+    "id": "acc_03",
+    "name": "ゴーグル"
+   },
+   {
+    "id": "acc_04",
+    "name": "マフラー"
+   },
+   {
+    "id": "acc_05",
+    "name": "メガネ",
+    "unlock": "challenge_5stars"
+   },
+   {
+    "id": "acc_06",
+    "name": "ヘッドホン",
+    "unlock": "bossrush_hard"
+   }
+  ],
+  "palette": [
+   "#212121",
+   "#ffffff",
+   "#e53935",
+   "#fb8c00",
+   "#fdd835",
+   "#43a047",
+   "#1e88e5",
+   "#5e35b1",
+   "#ec407a",
+   "#795548",
+   "#90a4ae",
+   "#00acc1"
+  ],
+  "nameMax": 10
+ },
+ "rider": {
+  "accentSlots": 2,
+  "poses": [
+   {
+    "id": "classic",
+    "name": "王道",
+    "desc": "腕を斜めに構える"
+   },
+   {
+    "id": "cool",
+    "name": "クール",
+    "desc": "片手でレバー"
+   },
+   {
+    "id": "bold",
+    "name": "豪快",
+    "desc": "大きく振りかぶる"
+   },
+   {
+    "id": "calm",
+    "name": "静か",
+    "desc": "目を閉じて構える"
+   },
+   {
+    "id": "tricky",
+    "name": "トリッキー",
+    "desc": "回転しながら",
+    "unlock": "challenge_3stars"
+   }
+  ],
+  "effects": [
+   {
+    "id": "ring",
+    "name": "光の輪"
+   },
+   {
+    "id": "particles",
+    "name": "粒子"
+   },
+   {
+    "id": "feathers",
+    "name": "羽根"
+   },
+   {
+    "id": "petals",
+    "name": "花びら",
+    "unlock": "survival_wave5"
+   },
+   {
+    "id": "lightning",
+    "name": "稲妻"
+   },
+   {
+    "id": "smoke",
+    "name": "煙"
+   }
+  ],
+  "crestStyles": [
+   {
+    "id": "front",
+    "name": "正面に出る"
+   },
+   {
+    "id": "back",
+    "name": "背中から重なる"
+   },
+   {
+    "id": "drop",
+    "name": "頭上から落ちてくる"
+   }
+  ],
+  "standbySounds": [
+   {
+    "id": "electronic",
+    "name": "電子音",
+    "file": "assets/audio/standby/electronic.mp3"
+   },
+   {
+    "id": "drum",
+    "name": "太鼓",
+    "file": "assets/audio/standby/drum.mp3"
+   },
+   {
+    "id": "bell",
+    "name": "ベル",
+    "file": "assets/audio/standby/bell.mp3"
+   },
+   {
+    "id": "whistle",
+    "name": "汽笛",
+    "file": "assets/audio/standby/whistle.mp3"
+   },
+   {
+    "id": "heartbeat",
+    "name": "心臓の鼓動",
+    "file": "assets/audio/standby/heartbeat.mp3"
+   }
+  ],
+  "henshinSounds": [
+   {
+    "id": "henshin_1",
+    "name": "シャキーン",
+    "file": "assets/audio/henshin/henshin_1.mp3"
+   },
+   {
+    "id": "henshin_2",
+    "name": "ドーン",
+    "file": "assets/audio/henshin/henshin_2.mp3"
+   },
+   {
+    "id": "henshin_3",
+    "name": "キラリン",
+    "file": "assets/audio/henshin/henshin_3.mp3"
+   },
+   {
+    "id": "henshin_4",
+    "name": "ズバーン",
+    "file": "assets/audio/henshin/henshin_4.mp3"
+   },
+   {
+    "id": "henshin_5",
+    "name": "ゴゴゴ",
+    "file": "assets/audio/henshin/henshin_5.mp3"
+   }
+  ],
+  "lineMax": 20,
+  "voiceNote": "掛け声の音声は未収録。今は決め台詞を文字で出し、効果音 se/voice_* を鳴らす",
+  "voices": [
+   {
+    "id": "voice_ha",
+    "name": "はっ！",
+    "file": "assets/audio/se/voice_ha.mp3"
+   },
+   {
+    "id": "voice_ou",
+    "name": "おう！",
+    "file": "assets/audio/se/voice_ou.mp3"
+   },
+   {
+    "id": "voice_seiya",
+    "name": "せいや！",
+    "file": "assets/audio/se/voice_seiya.mp3"
+   }
+  ]
+ },
+ "kaijin": {
+  "colorSlots": 2,
+  "patterns": [
+   {
+    "id": "none",
+    "name": "なし",
+    "texture": null
+   },
+   {
+    "id": "stripes",
+    "name": "しま",
+    "texture": "assets/textures/patterns/stripes.png"
+   },
+   {
+    "id": "spots",
+    "name": "斑点",
+    "texture": "assets/textures/patterns/spots.png"
+   },
+   {
+    "id": "glowlines",
+    "name": "光る筋",
+    "texture": "assets/textures/patterns/glowlines.png",
+    "emissive": true,
+    "unlock": "challenge_kaijin_3"
+   }
+  ],
+  "evolveEffects": [
+   {
+    "id": "coreBurst",
+    "name": "コアが光って破裂する"
+   },
+   {
+    "id": "cocoon",
+    "name": "繭に包まれる"
+   },
+   {
+    "id": "darkMelt",
+    "name": "闇に溶ける"
+   }
+  ]
+ },
+ "crests": {
+  "homura": "assets/textures/crests/homura.png",
+  "raiden": "assets/textures/crests/raiden.png",
+  "hyourou": "assets/textures/crests/hyourou.png",
+  "shippuu": "assets/textures/crests/shippuu.png",
+  "tekki": "assets/textures/crests/tekki.png",
+  "oboro": "assets/textures/crests/oboro.png",
+  "soumei": "assets/textures/crests/soumei.png",
+  "gouga": "assets/textures/crests/gouga.png",
+  "seiun": "assets/textures/crests/seiun.png",
+  "kokumei": "assets/textures/crests/kokumei.png"
+ },
+ "hudFrames": {
+  "homura": "assets/textures/hud/rider_homura.png",
+  "raiden": "assets/textures/hud/rider_raiden.png",
+  "hyourou": "assets/textures/hud/rider_hyourou.png",
+  "shippuu": "assets/textures/hud/rider_shippuu.png",
+  "tekki": "assets/textures/hud/rider_tekki.png",
+  "oboro": "assets/textures/hud/rider_oboro.png",
+  "soumei": "assets/textures/hud/rider_soumei.png",
+  "gouga": "assets/textures/hud/rider_gouga.png",
+  "seiun": "assets/textures/hud/rider_seiun.png",
+  "kokumei": "assets/textures/hud/rider_kokumei.png",
+  "east": "assets/textures/hud/tribe_east.png",
+  "west": "assets/textures/hud/tribe_west.png",
+  "north": "assets/textures/hud/tribe_north.png",
+  "south": "assets/textures/hud/tribe_south.png"
+ },
+ "titles": [
+  {
+   "id": "boss_hunter",
+   "name": "ボスハンター",
+   "unlock": "bossrush_clear"
+  },
+  {
+   "id": "wave_breaker",
+   "name": "波を越えし者",
+   "unlock": "survival_wave20"
+  },
+  {
+   "id": "challenger",
+   "name": "チャレンジャー",
+   "unlock": "challenge_10stars"
+  },
+  {
+   "id": "master",
+   "name": "サモンマスター",
+   "unlock": "challenge_60stars"
+  }
+ ],
+ "unlockRules": {
+  "challenge_3stars": "星を合計3個",
+  "challenge_5stars": "星を合計5個",
+  "challenge_10stars": "星を合計10個",
+  "challenge_20stars": "星を合計20個",
+  "challenge_60stars": "星を全部（60個）",
+  "challenge_kaijin_3": "怪人のお題を3つクリア",
+  "bossrush_clear": "ボスラッシュをクリア",
+  "bossrush_hard": "ボスラッシュ「むずかしい」をクリア",
+  "survival_wave5": "怪人サバイバルで5波",
+  "survival_wave10": "怪人サバイバルで10波",
+  "survival_wave20": "怪人サバイバルで20波"
+ },
+ "saveKey": "rsr-save-v1"
+}

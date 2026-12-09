@@ -130,7 +130,7 @@ export function createBot(W, f) {
       const canCap = canUseCapsule(f.rider.id, f.capsules[f.cIdx]);
       if ((canArm || canCap) && (!b.target || dist(b.target) > 6)) c.transform = true;
     }
-    if (f.kind === 'rider' && f.mode === 'rider' && f.form.tier !== 'enhanced' && isArmamentFor(f.rider.id, f.weapon()) && f.cd.formChange <= 0) c.formChange = true;
+    if (f.kind === 'rider' && f.mode === 'rider' && (f.form.tier === 'base' || f.form.tier === 'alt') && isArmamentFor(f.rider.id, f.weapon()) && f.cd.formChange <= 0) c.formChange = true;
 
     let mx = 0, mz = 0;
     const t = b.target;

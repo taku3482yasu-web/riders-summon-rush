@@ -1,19 +1,454 @@
 [
-  {
-    "id": "city",
-    "name": "市街地",
-    "width": 240,
-    "depth": 160,
-    "cell": 80,
-    "seed": 20261209,
-    "spawn": { "x": 0, "z": 40 },
-    "areas": [
-      { "id": "office",       "name": "オフィス街", "col": 0, "row": 0, "type": "office",       "bossSpawn": true },
-      { "id": "shopping",     "name": "商店街",     "col": 1, "row": 0, "type": "shopping",     "gate": true },
-      { "id": "construction", "name": "工事現場",   "col": 2, "row": 0, "type": "construction" },
-      { "id": "housing",      "name": "住宅地",     "col": 0, "row": 1, "type": "housing" },
-      { "id": "station",      "name": "駅前広場",   "col": 1, "row": 1, "type": "station",      "gate": true },
-      { "id": "river",        "name": "河川敷",     "col": 2, "row": 1, "type": "river" }
-    ]
-  }
+ {
+  "id": "city",
+  "name": "市街地",
+  "width": 240,
+  "depth": 160,
+  "cell": 80,
+  "seed": 20261209,
+  "spawn": {
+   "x": 0,
+   "z": 40
+  },
+  "areas": [
+   {
+    "id": "office",
+    "name": "オフィス街",
+    "col": 0,
+    "row": 0,
+    "type": "office",
+    "bossSpawn": true,
+    "lootBias": {
+     "armament": 1
+    }
+   },
+   {
+    "id": "shopping",
+    "name": "商店街",
+    "col": 1,
+    "row": 0,
+    "type": "shopping",
+    "gate": true,
+    "lootBias": {
+     "support": 1.5
+    }
+   },
+   {
+    "id": "construction",
+    "name": "工事現場",
+    "col": 2,
+    "row": 0,
+    "type": "construction",
+    "lootBias": {
+     "weapon": 1.5
+    }
+   },
+   {
+    "id": "housing",
+    "name": "住宅地",
+    "col": 0,
+    "row": 1,
+    "type": "housing",
+    "lootBias": {
+     "support": 1.3
+    }
+   },
+   {
+    "id": "station",
+    "name": "駅前広場",
+    "col": 1,
+    "row": 1,
+    "type": "station",
+    "gate": true,
+    "lootBias": {
+     "capsule_rare": 1.5
+    }
+   },
+   {
+    "id": "river",
+    "name": "河川敷",
+    "col": 2,
+    "row": 1,
+    "type": "river",
+    "lootBias": {
+     "ranged": 1.5
+    }
+   }
+  ],
+  "boss": "megalo_golem",
+  "citizenLooks": [
+   "office_worker",
+   "student"
+  ],
+  "sky": "#9fd3ff",
+  "ground": "#5c6270",
+  "gimmicks": [
+   {
+    "type": "explosive_drum",
+    "area": "construction",
+    "count": 6,
+    "damage": 45,
+    "radius": 4
+   },
+   {
+    "type": "collapsing_scaffold",
+    "area": "construction",
+    "count": 1
+   },
+   {
+    "type": "hanging_girder",
+    "area": "construction",
+    "count": 1,
+    "damage": 60
+   },
+   {
+    "type": "shutter",
+    "area": "shopping",
+    "count": 6
+   },
+   {
+    "type": "wire",
+    "area": "office",
+    "count": 2
+   },
+   {
+    "type": "elevator",
+    "area": "office",
+    "count": 2
+   },
+   {
+    "type": "bike",
+    "area": "river",
+    "count": 2
+   },
+   {
+    "type": "item_box",
+    "area": "station",
+    "count": 1
+   }
+  ]
+ },
+ {
+  "id": "quarry",
+  "name": "採石場",
+  "width": 240,
+  "depth": 160,
+  "cell": 80,
+  "seed": 20261210,
+  "spawn": {
+   "x": 0,
+   "z": 40
+  },
+  "sky": "#ffe0b2",
+  "ground": "#bcaaa4",
+  "boss": "gankutsuou",
+  "citizenLooks": [
+   "worker"
+  ],
+  "areas": [
+   {
+    "id": "cliff",
+    "name": "崖の上の道",
+    "col": 0,
+    "row": 0,
+    "type": "cliff_road",
+    "height": 10,
+    "lootBias": {
+     "ranged": 1.5
+    }
+   },
+   {
+    "id": "pit",
+    "name": "採掘場の底",
+    "col": 1,
+    "row": 0,
+    "type": "quarry_pit",
+    "depth": -8,
+    "bossSpawn": true,
+    "lootBias": {
+     "capsule_rare": 1.5
+    }
+   },
+   {
+    "id": "cave",
+    "name": "洞窟",
+    "col": 2,
+    "row": 0,
+    "type": "cave",
+    "dark": true,
+    "lootBias": {
+     "armament": 1,
+     "epic": 1.3
+    }
+   },
+   {
+    "id": "huts",
+    "name": "作業小屋",
+    "col": 0,
+    "row": 1,
+    "type": "work_huts",
+    "gate": true,
+    "lootBias": {
+     "support": 1.5
+    }
+   },
+   {
+    "id": "gravel",
+    "name": "砂利山",
+    "col": 1,
+    "row": 1,
+    "type": "gravel_hill",
+    "height": 14,
+    "sand": true,
+    "lootBias": {
+     "weapon": 1.5
+    }
+   },
+   {
+    "id": "rail",
+    "name": "線路とトロッコ",
+    "col": 2,
+    "row": 1,
+    "type": "rail",
+    "gate": true,
+    "lootBias": {
+     "support": 1.3
+    }
+   }
+  ],
+  "gimmicks": [
+   {
+    "type": "collapsing_floor",
+    "area": "pit",
+    "count": 3
+   },
+   {
+    "type": "heavy_machine",
+    "area": "pit",
+    "count": 1,
+    "pushable": true,
+    "damage": 50
+   },
+   {
+    "type": "boulder",
+    "area": "cliff",
+    "count": 4,
+    "pushable": true,
+    "damage": 60,
+    "stunsBoss": 2
+   },
+   {
+    "type": "jump_pad",
+    "area": "cliff",
+    "count": 2,
+    "power": 18
+   },
+   {
+    "type": "explosive_drum",
+    "area": "huts",
+    "count": 5,
+    "damage": 45,
+    "radius": 4
+   },
+   {
+    "type": "secret_passage",
+    "area": "cave",
+    "count": 1
+   },
+   {
+    "type": "slide_slope",
+    "area": "gravel",
+    "count": 2
+   },
+   {
+    "type": "bike",
+    "area": "gravel",
+    "count": 2
+   },
+   {
+    "type": "minecart",
+    "area": "rail",
+    "count": 2,
+    "speed": 16,
+    "damage": 50,
+    "loop": true
+   },
+   {
+    "type": "item_box",
+    "area": "cave",
+    "count": 1
+   }
+  ],
+  "note": "設計書は約400m四方。ブラウザ版は重さを考えて市街地と同じ240×160mで作る"
+ },
+ {
+  "id": "forest",
+  "name": "森と遺跡",
+  "width": 240,
+  "depth": 160,
+  "cell": 80,
+  "seed": 20261211,
+  "spawn": {
+   "x": 0,
+   "z": 40
+  },
+  "sky": "#c8e6c9",
+  "ground": "#4e6b3a",
+  "boss": "kodai_orochi",
+  "citizenLooks": [
+   "hiker",
+   "researcher"
+  ],
+  "areas": [
+   {
+    "id": "tower",
+    "name": "見張り台",
+    "col": 0,
+    "row": 0,
+    "type": "watchtower",
+    "height": 18,
+    "lootBias": {
+     "ranged": 1.5
+    }
+   },
+   {
+    "id": "ruins",
+    "name": "中央遺跡",
+    "col": 1,
+    "row": 0,
+    "type": "ruins",
+    "bossSpawn": true,
+    "lootBias": {
+     "capsule_rare": 1.5
+    }
+   },
+   {
+    "id": "waterfall",
+    "name": "滝と川",
+    "col": 2,
+    "row": 0,
+    "type": "waterfall",
+    "gate": true,
+    "lootBias": {
+     "support": 1.3
+    }
+   },
+   {
+    "id": "deep",
+    "name": "深い森",
+    "col": 0,
+    "row": 1,
+    "type": "deep_forest",
+    "treeDensity": 0.12,
+    "lootBias": {
+     "support": 1.5
+    }
+   },
+   {
+    "id": "tunnel",
+    "name": "地下通路",
+    "col": 1,
+    "row": 1,
+    "type": "underground",
+    "dark": true,
+    "lootBias": {
+     "weapon": 1.5
+    }
+   },
+   {
+    "id": "swamp",
+    "name": "毒の沼",
+    "col": 2,
+    "row": 1,
+    "type": "poison_swamp",
+    "gate": true,
+    "lootBias": {
+     "armament": 1,
+     "epic": 1.3
+    }
+   }
+  ],
+  "gimmicks": [
+   {
+    "type": "seal_device",
+    "area": "ruins",
+    "count": 1,
+    "radius": 12,
+    "weaken": {
+     "attack": 0.7,
+     "speed": 0.8
+    },
+    "time": 6,
+    "cooldown": 45,
+    "stopsBoss": 4
+   },
+   {
+    "type": "seal_device",
+    "area": "tunnel",
+    "count": 1,
+    "radius": 10,
+    "weaken": {
+     "attack": 0.7,
+     "speed": 0.8
+    },
+    "time": 6,
+    "cooldown": 45
+   },
+   {
+    "type": "secret_passage",
+    "area": "ruins",
+    "count": 1
+   },
+   {
+    "type": "falling_tree",
+    "area": "deep",
+    "count": 4,
+    "damage": 50
+   },
+   {
+    "type": "vine",
+    "area": "deep",
+    "count": 3
+   },
+   {
+    "type": "jump_pad",
+    "area": "tower",
+    "count": 2,
+    "power": 20
+   },
+   {
+    "type": "breaking_ladder",
+    "area": "tower",
+    "count": 1
+   },
+   {
+    "type": "river_current",
+    "area": "waterfall",
+    "push": 5
+   },
+   {
+    "type": "poison_swamp",
+    "area": "swamp",
+    "dps": 4,
+    "slow": 0.3
+   },
+   {
+    "type": "floating_platform",
+    "area": "swamp",
+    "count": 6
+   },
+   {
+    "type": "stone_trap",
+    "area": "tunnel",
+    "count": 3,
+    "damage": 30
+   },
+   {
+    "type": "item_box",
+    "area": "swamp",
+    "count": 1
+   }
+  ],
+  "note": "設計書は約400m四方。ブラウザ版は重さを考えて市街地と同じ240×160mで作る"
+ }
 ]

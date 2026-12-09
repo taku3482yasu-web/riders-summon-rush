@@ -1,0 +1,655 @@
+[
+ {
+  "id": "ch_01",
+  "name": "はじめての変身",
+  "desc": "生身からカプセルを拾って変身し、ゲートンを3体倒せ",
+  "setup": {
+   "stage": "city",
+   "area": "station",
+   "side": "rider",
+   "riderId": "any",
+   "start": "human"
+  },
+  "goal": {
+   "type": "kill",
+   "target": "gaton",
+   "count": 3
+  },
+  "timeLimit": 180,
+  "stars": [
+   {
+    "type": "clear"
+   },
+   {
+    "type": "time",
+    "under": 90
+   },
+   {
+    "type": "time",
+    "under": 50
+   }
+  ]
+ },
+ {
+  "id": "ch_02",
+  "name": "焔の三段変化",
+  "desc": "焔でフォームチェンジを3回使って敵怪人を10体倒せ",
+  "setup": {
+   "stage": "city",
+   "side": "rider",
+   "riderId": "homura",
+   "start": "base",
+   "capsules": [
+    "homura_rekka",
+    "homura_gouka",
+    "homura_base"
+   ]
+  },
+  "goal": {
+   "type": "kill",
+   "target": "enemy",
+   "count": 10,
+   "require": {
+    "formChanges": 3
+   }
+  },
+  "timeLimit": 240,
+  "stars": [
+   {
+    "type": "clear"
+   },
+   {
+    "type": "time",
+    "under": 150
+   },
+   {
+    "type": "time",
+    "under": 100
+   }
+  ]
+ },
+ {
+  "id": "ch_03",
+  "name": "キックで決めろ",
+  "desc": "キックの必殺技だけでゲートナイトを3体倒せ",
+  "setup": {
+   "stage": "city",
+   "side": "rider",
+   "riderId": "any",
+   "start": "base",
+   "gaugeFill": 3
+  },
+  "goal": {
+   "type": "kill",
+   "target": "gate_knight",
+   "count": 3,
+   "require": {
+    "finisher": "kick"
+   }
+  },
+  "timeLimit": 300,
+  "stars": [
+   {
+    "type": "clear"
+   },
+   {
+    "type": "time",
+    "under": 180
+   },
+   {
+    "type": "time",
+    "under": 120
+   }
+  ]
+ },
+ {
+  "id": "ch_04",
+  "name": "急速進化",
+  "desc": "2分以内に上位体まで進化しろ",
+  "setup": {
+   "stage": "city",
+   "side": "kaijin",
+   "kaijinId": "any",
+   "start": "step1"
+  },
+  "goal": {
+   "type": "evolve",
+   "step": 3
+  },
+  "timeLimit": 120,
+  "stars": [
+   {
+    "type": "clear"
+   },
+   {
+    "type": "time",
+    "under": 90
+   },
+   {
+    "type": "time",
+    "under": 60
+   }
+  ]
+ },
+ {
+  "id": "ch_05",
+  "name": "完全体への道",
+  "desc": "ボスを倒してスーパーアイテムを取り込み、完全体になれ",
+  "setup": {
+   "stage": "city",
+   "side": "kaijin",
+   "kaijinId": "any",
+   "start": "step3",
+   "boss": "megalo_golem"
+  },
+  "goal": {
+   "type": "perfect"
+  },
+  "timeLimit": 300,
+  "stars": [
+   {
+    "type": "clear"
+   },
+   {
+    "type": "time",
+    "under": 200
+   },
+   {
+    "type": "time",
+    "under": 140
+   }
+  ]
+ },
+ {
+  "id": "ch_06",
+  "name": "ドラム缶職人",
+  "desc": "爆発ドラム缶だけで敵を5体倒せ",
+  "setup": {
+   "stage": "city",
+   "area": "construction",
+   "side": "rider",
+   "riderId": "any",
+   "start": "human"
+  },
+  "goal": {
+   "type": "kill",
+   "target": "enemy",
+   "count": 5,
+   "require": {
+    "source": "explosive_drum"
+   }
+  },
+  "timeLimit": 180,
+  "stars": [
+   {
+    "type": "clear"
+   },
+   {
+    "type": "time",
+    "under": 120
+   },
+   {
+    "type": "time",
+    "under": 80
+   }
+  ]
+ },
+ {
+  "id": "ch_07",
+  "name": "生身の意地",
+  "desc": "変身せずにゲートを2つ壊せ",
+  "setup": {
+   "stage": "city",
+   "side": "rider",
+   "riderId": "any",
+   "start": "human",
+   "weapons": [
+    "hammer"
+   ]
+  },
+  "goal": {
+   "type": "destroy",
+   "target": "gate",
+   "count": 2,
+   "require": {
+    "noTransform": true
+   }
+  },
+  "timeLimit": 300,
+  "stars": [
+   {
+    "type": "clear"
+   },
+   {
+    "type": "time",
+    "under": 200
+   },
+   {
+    "type": "time",
+    "under": 140
+   }
+  ]
+ },
+ {
+  "id": "ch_08",
+  "name": "救助隊",
+  "desc": "一般人を8人救助しろ",
+  "setup": {
+   "stage": "city",
+   "side": "rider",
+   "riderId": "any",
+   "start": "human"
+  },
+  "goal": {
+   "type": "rescue",
+   "count": 8
+  },
+  "timeLimit": 240,
+  "stars": [
+   {
+    "type": "clear"
+   },
+   {
+    "type": "time",
+    "under": 150
+   },
+   {
+    "type": "time",
+    "under": 100
+   }
+  ]
+ },
+ {
+  "id": "ch_09",
+  "name": "雷光の連撃",
+  "desc": "雷電で30秒以内にダミーへ300ダメージ",
+  "setup": {
+   "stage": "city",
+   "side": "rider",
+   "riderId": "raiden",
+   "start": "base",
+   "dummies": 3
+  },
+  "goal": {
+   "type": "damage",
+   "target": "dummy",
+   "amount": 300
+  },
+  "timeLimit": 30,
+  "stars": [
+   {
+    "type": "clear"
+   },
+   {
+    "type": "damage",
+    "over": 400
+   },
+   {
+    "type": "damage",
+    "over": 500
+   }
+  ]
+ },
+ {
+  "id": "ch_10",
+  "name": "鉄壁の砲台",
+  "desc": "鉄騎のタレットだけで敵を6体倒せ",
+  "setup": {
+   "stage": "city",
+   "side": "rider",
+   "riderId": "tekki",
+   "start": "base",
+   "skills": [
+    "tekki_turret",
+    "tekki_mine",
+    "tekki_soukou"
+   ]
+  },
+  "goal": {
+   "type": "kill",
+   "target": "enemy",
+   "count": 6,
+   "require": {
+    "source": "turret"
+   }
+  },
+  "timeLimit": 240,
+  "stars": [
+   {
+    "type": "clear"
+   },
+   {
+    "type": "time",
+    "under": 150
+   },
+   {
+    "type": "time",
+    "under": 100
+   }
+  ]
+ },
+ {
+  "id": "ch_11",
+  "name": "氷の檻",
+  "desc": "氷狼で敵を合計10回凍らせろ",
+  "setup": {
+   "stage": "city",
+   "side": "rider",
+   "riderId": "hyourou",
+   "start": "base"
+  },
+  "goal": {
+   "type": "status",
+   "status": "freeze",
+   "count": 10
+  },
+  "timeLimit": 240,
+  "stars": [
+   {
+    "type": "clear"
+   },
+   {
+    "type": "time",
+    "under": 150
+   },
+   {
+    "type": "time",
+    "under": 90
+   }
+  ]
+ },
+ {
+  "id": "ch_12",
+  "name": "空の王者",
+  "desc": "疾風で空中にいる間に敵を5体倒せ",
+  "setup": {
+   "stage": "quarry",
+   "side": "rider",
+   "riderId": "shippuu",
+   "start": "base"
+  },
+  "goal": {
+   "type": "kill",
+   "target": "enemy",
+   "count": 5,
+   "require": {
+    "airborne": true
+   }
+  },
+  "timeLimit": 240,
+  "stars": [
+   {
+    "type": "clear"
+   },
+   {
+    "type": "time",
+    "under": 150
+   },
+   {
+    "type": "time",
+    "under": 100
+   }
+  ]
+ },
+ {
+  "id": "ch_13",
+  "name": "影の暗殺者",
+  "desc": "朧で背後から5回攻撃を当てろ（見つからずに）",
+  "setup": {
+   "stage": "forest",
+   "side": "rider",
+   "riderId": "oboro",
+   "start": "base"
+  },
+  "goal": {
+   "type": "backstab",
+   "count": 5
+  },
+  "timeLimit": 180,
+  "stars": [
+   {
+    "type": "clear"
+   },
+   {
+    "type": "time",
+    "under": 120
+   },
+   {
+    "type": "time",
+    "under": 80
+   }
+  ]
+ },
+ {
+  "id": "ch_14",
+  "name": "響け大合奏",
+  "desc": "奏鳴の範囲技で一度に3体以上に当てろ（3回）",
+  "setup": {
+   "stage": "city",
+   "side": "rider",
+   "riderId": "soumei",
+   "start": "base"
+  },
+  "goal": {
+   "type": "multiHit",
+   "targets": 3,
+   "count": 3
+  },
+  "timeLimit": 240,
+  "stars": [
+   {
+    "type": "clear"
+   },
+   {
+    "type": "time",
+    "under": 150
+   },
+   {
+    "type": "time",
+    "under": 100
+   }
+  ]
+ },
+ {
+  "id": "ch_15",
+  "name": "百獣の力押し",
+  "desc": "轟牙で生身にならずにゲートナイトを2体倒せ",
+  "setup": {
+   "stage": "city",
+   "side": "rider",
+   "riderId": "gouga",
+   "start": "base"
+  },
+  "goal": {
+   "type": "kill",
+   "target": "gate_knight",
+   "count": 2,
+   "require": {
+    "noDetransform": true
+   }
+  },
+  "timeLimit": 240,
+  "stars": [
+   {
+    "type": "clear"
+   },
+   {
+    "type": "time",
+    "under": 150
+   },
+   {
+    "type": "time",
+    "under": 100
+   }
+  ]
+ },
+ {
+  "id": "ch_16",
+  "name": "流星の狙撃手",
+  "desc": "星雲で30m以上離れた敵を5体倒せ",
+  "setup": {
+   "stage": "quarry",
+   "side": "rider",
+   "riderId": "seiun",
+   "start": "base"
+  },
+  "goal": {
+   "type": "kill",
+   "target": "enemy",
+   "count": 5,
+   "require": {
+    "minDistance": 30
+   }
+  },
+  "timeLimit": 240,
+  "stars": [
+   {
+    "type": "clear"
+   },
+   {
+    "type": "time",
+    "under": 150
+   },
+   {
+    "type": "time",
+    "under": 100
+   }
+  ]
+ },
+ {
+  "id": "ch_17",
+  "name": "時を止める者",
+  "desc": "刻冥で敵を止めている間に5体倒せ",
+  "setup": {
+   "stage": "forest",
+   "side": "rider",
+   "riderId": "kokumei",
+   "start": "base"
+  },
+  "goal": {
+   "type": "kill",
+   "target": "enemy",
+   "count": 5,
+   "require": {
+    "targetStunned": true
+   }
+  },
+  "timeLimit": 240,
+  "stars": [
+   {
+    "type": "clear"
+   },
+   {
+    "type": "time",
+    "under": 150
+   },
+   {
+    "type": "time",
+    "under": 100
+   }
+  ]
+ },
+ {
+  "id": "ch_18",
+  "name": "トロッコ一周",
+  "desc": "採石場をトロッコとバイクで一周しろ",
+  "setup": {
+   "stage": "quarry",
+   "side": "rider",
+   "riderId": "any",
+   "start": "human"
+  },
+  "goal": {
+   "type": "route",
+   "checkpoints": [
+    "rail",
+    "gravel",
+    "pit",
+    "cliff",
+    "huts",
+    "cave"
+   ],
+   "require": {
+    "vehicleOnly": true
+   }
+  },
+  "timeLimit": 180,
+  "stars": [
+   {
+    "type": "clear"
+   },
+   {
+    "type": "time",
+    "under": 120
+   },
+   {
+    "type": "time",
+    "under": 90
+   }
+  ]
+ },
+ {
+  "id": "ch_19",
+  "name": "封印の使い手",
+  "desc": "封印装置で弱らせた怪人を3体倒せ",
+  "setup": {
+   "stage": "forest",
+   "area": "ruins",
+   "side": "rider",
+   "riderId": "any",
+   "start": "base",
+   "enemyKaijin": 3
+  },
+  "goal": {
+   "type": "kill",
+   "target": "kaijin",
+   "count": 3,
+   "require": {
+    "targetSealed": true
+   }
+  },
+  "timeLimit": 300,
+  "stars": [
+   {
+    "type": "clear"
+   },
+   {
+    "type": "time",
+    "under": 200
+   },
+   {
+    "type": "time",
+    "under": 140
+   }
+  ]
+ },
+ {
+  "id": "ch_20",
+  "name": "吸収の達人",
+  "desc": "怪人で一般人とアイテムを合わせて15回吸収しろ",
+  "setup": {
+   "stage": "city",
+   "side": "kaijin",
+   "kaijinId": "any",
+   "start": "step1"
+  },
+  "goal": {
+   "type": "absorb",
+   "count": 15
+  },
+  "timeLimit": 240,
+  "stars": [
+   {
+    "type": "clear"
+   },
+   {
+    "type": "time",
+    "under": 150
+   },
+   {
+    "type": "time",
+    "under": 100
+   }
+  ]
+ }
+]

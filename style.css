@@ -101,3 +101,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0e1420; fon
 .member.me { background: rgba(255,213,79,0.12); }
 .member small { color: #9fb3d1; }
 #room-members { margin-bottom: 12px; }
+
+/* フェーズ4：ライダー10体・怪人12系統の選択 */
+.wide-field { flex-basis: 100%; }
+.rider-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.rider-btn { display: flex !important; align-items: center; gap: 6px; background: #1d2a42 !important; border: 1px solid #34486d !important; border-left: 5px solid var(--rc) !important; color: #dbe6f7; font-size: 13px !important; padding: 5px 8px !important; border-radius: 8px !important; font-weight: 700 !important; text-align: left; }
+.rider-btn img { width: 28px; height: 28px; object-fit: contain; }
+.rider-btn small { font-weight: 400; color: #9fb3d1; font-size: 11px; margin-left: auto; }
+.rider-btn.on { background: #b71c1c !important; border-color: #ff8a80 !important; border-left-color: var(--rc) !important; color: #fff; }
+.seg2 { margin-top: 6px; }
+@media (max-width: 640px) { .rider-grid { grid-template-columns: repeat(2, 1fr); } }

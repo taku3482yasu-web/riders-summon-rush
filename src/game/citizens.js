@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { createCharacter } from '../render/character.js';
 import { resolveWalls, clampToMap } from '../core/physics.js';
-import { addGauge } from '../core/rules.js';
+import { addGauge, capsuleForms } from '../core/rules.js';
 
 const CLOTHES = [0x8d6e63, 0x5c6bc0, 0x26a69a, 0xec407a, 0xffa726, 0x78909c, 0x9ccc65, 0xab47bc];
 const HAIR = [0x3e2723, 0x212121, 0x795548, 0xfdd835, 0x5d4037];
@@ -100,8 +100,8 @@ export function createCitizens(W) {
     const rng = W.rng;
     let item;
     if (rng.next() < 0.55) {
-      const forms = f.rider.forms.filter(x => x.tier !== 'enhanced');
-      item = W.items.makeCapsule(f.rider, rng.next() < 0.12 ? f.rider.forms.find(x => x.tier === 'enhanced') : rng.pick(forms));
+      const grade = rng.next() < 0.12 ? 'rare' : 'normal';
+      item = W.items.makeCapsule(f.rider, rng.pick(capsuleForms(W.data.items, f.rider, grade)));
     } else item = W.items.makeSupport(rng.pick(W.data.items.supports));
     const roomy = item.type === 'capsule' ? f.capsules.length < 3 : f.supports.length < 3;
     if (roomy) f.give(item); else W.items.drop(item, c.pos.x, c.pos.z);

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { toon } from '../render/toon.js';
 import { insideAnyBox } from '../core/physics.js';
+import { capsuleForms } from '../core/rules.js';
 
 const hex = (c) => (typeof c === 'string' ? parseInt(c.replace('#', ''), 16) : c);
 
@@ -39,16 +40,21 @@ export function createItems(W) {
     let r = rng.next() * table.reduce((s, t) => s + t.weight, 0);
     let what = table[0].what;
     for (const t of table) { r -= t.weight; if (r <= 0) { what = t.what; break; } }
+    if (what === 'throw') what = 'weapon'; // 投げる武器は 4-8 で対応。それまではふつうの武器にする
+    if (what === 'ammo') what = 'support';
     if (better && what === 'support') what = rng.next() < 0.5 ? 'weapon' : 'capsule_rare';
-    if (what === 'capsule_normal') {
+    if (what === 'capsule_normal' || what === 'capsule_rare') {
       const rider = pickRider(rng);
-      return makeCapsule(rider, rng.pick(rider.forms.filter(f => f.tier !== 'enhanced')));
+      const forms = capsuleForms(data.items, rider, what === 'capsule_rare' ? 'rare' : 'normal');
+      return makeCapsule(rider, rng.pick(forms));
     }
-    if (what === 'capsule_rare') {
-      const rider = pickRider(rng);
-      return makeCapsule(rider, rider.forms.find(f => f.tier === 'enhanced'));
+    if (what === 'weapon') {
+      const def = rng.pick(data.items.weapons.filter(w => w.kind !== 'throw'));
+      const allowed = def.grades ?? ['normal', 'rare', 'epic'];
+      let grade = pickGrade(rng, better);
+      if (!allowed.includes(grade)) grade = better ? allowed[allowed.length - 1] : allowed[0];
+      return makeWeapon(def, grade);
     }
-    if (what === 'weapon') return makeWeapon(rng.pick(data.items.weapons), pickGrade(rng, better));
     const sup = data.items.supports;
     return makeSupport(better ? rng.pick(sup.filter(s => s.grade === 'rare')) : rng.pick(sup));
   }

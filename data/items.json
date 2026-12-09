@@ -1,34 +1,377 @@
 {
-  "grades": {
-    "normal": { "name": "ノーマル", "color": "#ffffff", "mult": 1.0 },
-    "rare":   { "name": "レア",     "color": "#42a5f5", "mult": 1.15 },
-    "epic":   { "name": "エピック", "color": "#ab47bc", "mult": 1.3 }
+ "grades": {
+  "normal": {
+   "name": "ノーマル",
+   "color": "#ffffff",
+   "mult": 1.0
   },
-  "weapons": [
-    { "id": "longsword", "name": "ロングソード", "kind": "melee",  "damage": 15, "range": 2.6, "angle": 100, "cooldown": 0.45 },
-    { "id": "hammer",    "name": "大槌",         "kind": "melee",  "damage": 25, "range": 2.8, "angle": 110, "cooldown": 0.8, "knock": 5 },
-    { "id": "spear",     "name": "槍",           "kind": "melee",  "damage": 14, "range": 3.6, "angle": 50,  "cooldown": 0.5 },
-    { "id": "blaster",   "name": "ブラスター",   "kind": "ranged", "damage": 7,  "range": 34,  "speed": 40,  "cooldown": 0.18, "ammo": 30 },
-    { "id": "shotgun",   "name": "散弾ブラスター", "kind": "ranged", "damage": 6, "pellets": 5, "spread": 26, "range": 14, "speed": 34, "cooldown": 0.7, "ammo": 8 }
-  ],
-  "supports": [
-    { "id": "heal_drink",   "name": "回復ドリンク",     "heal": 30,  "useTime": 0.6, "grade": "normal" },
-    { "id": "heal_kit",     "name": "回復キット",       "heal": 80,  "useTime": 1.6, "grade": "rare" },
-    { "id": "shield_chip",  "name": "シールドチップ",   "shield": 40, "useTime": 0.6, "grade": "normal" },
-    { "id": "speed_drink",  "name": "スピードドリンク", "speedMult": 1.35, "duration": 8, "useTime": 0.2, "grade": "normal" },
-    { "id": "charger",      "name": "必殺チャージャー", "gauge": 50, "useTime": 0.8, "grade": "rare" }
-  ],
-  "capsuleNote": "サモンカプセルは riders.json のフォームから自動で作る。基本・別フォーム＝ノーマル、強化＝レア",
-  "armamentNote": "装着武器は riders.json の強化フォームから自動で作る（エピック・武器枠）。生身でも武器として使える",
-  "armament": { "damage": 22, "range": 3.0, "angle": 110, "cooldown": 0.5 },
-  "spawn": {
-    "perArea": 9,
-    "table": [
-      { "what": "capsule_normal", "weight": 34 },
-      { "what": "capsule_rare",   "weight": 6 },
-      { "what": "weapon",         "weight": 25 },
-      { "what": "support",        "weight": 35 }
-    ],
-    "itemBoxes": 4
+  "rare": {
+   "name": "レア",
+   "color": "#42a5f5",
+   "mult": 1.15
+  },
+  "epic": {
+   "name": "エピック",
+   "color": "#ab47bc",
+   "mult": 1.3
+  },
+  "super": {
+   "name": "スーパー",
+   "color": "#ffd600",
+   "mult": 1.0
   }
+ },
+ "weapons": [
+  {
+   "id": "longsword",
+   "name": "ロングソード",
+   "kind": "melee",
+   "damage": 15,
+   "range": 2.6,
+   "angle": 100,
+   "cooldown": 0.45,
+   "grades": [
+    "normal",
+    "rare",
+    "epic"
+   ]
+  },
+  {
+   "id": "hammer",
+   "name": "大槌",
+   "kind": "melee",
+   "damage": 25,
+   "range": 2.8,
+   "angle": 110,
+   "cooldown": 0.8,
+   "knock": 5,
+   "grades": [
+    "normal",
+    "rare",
+    "epic"
+   ]
+  },
+  {
+   "id": "spear",
+   "name": "槍",
+   "kind": "melee",
+   "damage": 14,
+   "range": 3.6,
+   "angle": 50,
+   "cooldown": 0.5,
+   "grades": [
+    "normal",
+    "rare",
+    "epic"
+   ]
+  },
+  {
+   "id": "dual_blades",
+   "name": "双剣",
+   "kind": "melee",
+   "damage": 8,
+   "range": 2.4,
+   "angle": 100,
+   "cooldown": 0.22,
+   "grades": [
+    "rare",
+    "epic"
+   ]
+  },
+  {
+   "id": "blaster",
+   "name": "ブラスター",
+   "kind": "ranged",
+   "damage": 7,
+   "range": 34,
+   "speed": 40,
+   "cooldown": 0.18,
+   "ammo": 30,
+   "grades": [
+    "normal",
+    "rare",
+    "epic"
+   ],
+   "ammoRegen": 1.0
+  },
+  {
+   "id": "shotgun",
+   "name": "散弾ブラスター",
+   "kind": "ranged",
+   "damage": 6,
+   "pellets": 5,
+   "spread": 26,
+   "range": 14,
+   "speed": 34,
+   "cooldown": 0.7,
+   "ammo": 8,
+   "grades": [
+    "normal",
+    "rare",
+    "epic"
+   ],
+   "falloff": true,
+   "maxDamage": 30
+  },
+  {
+   "id": "longbow",
+   "name": "ロングボウ",
+   "kind": "ranged",
+   "damage": 40,
+   "minDamage": 12,
+   "charge": 1.2,
+   "range": 60,
+   "speed": 60,
+   "cooldown": 0.6,
+   "ammo": 12,
+   "grades": [
+    "rare",
+    "epic"
+   ]
+  },
+  {
+   "id": "bazooka",
+   "name": "バズーカ",
+   "kind": "ranged",
+   "damage": 60,
+   "range": 40,
+   "speed": 26,
+   "explode": 4,
+   "cooldown": 1.6,
+   "ammo": 3,
+   "grades": [
+    "epic"
+   ]
+  },
+  {
+   "id": "grenade",
+   "name": "グレネード",
+   "kind": "throw",
+   "damage": 40,
+   "range": 22,
+   "speed": 18,
+   "gravity": true,
+   "fuse": 1.5,
+   "explode": 4,
+   "cooldown": 0.8,
+   "count": 3,
+   "grades": [
+    "normal",
+    "rare"
+   ]
+  },
+  {
+   "id": "sticky_bomb",
+   "name": "粘着爆弾",
+   "kind": "throw",
+   "damage": 45,
+   "range": 20,
+   "speed": 20,
+   "gravity": true,
+   "sticky": true,
+   "fuse": 2.0,
+   "explode": 3.5,
+   "cooldown": 0.8,
+   "count": 2,
+   "grades": [
+    "rare"
+   ]
+  },
+  {
+   "id": "throwing_knife",
+   "name": "投げナイフ",
+   "kind": "throw",
+   "damage": 16,
+   "range": 28,
+   "speed": 40,
+   "cooldown": 0.35,
+   "count": 6,
+   "grades": [
+    "normal",
+    "rare"
+   ]
+  },
+  {
+   "id": "flashbang",
+   "name": "閃光弾",
+   "kind": "throw",
+   "damage": 0,
+   "range": 20,
+   "speed": 18,
+   "gravity": true,
+   "fuse": 1.2,
+   "blindRadius": 8,
+   "blind": 3,
+   "cooldown": 0.8,
+   "count": 2,
+   "grades": [
+    "rare"
+   ]
+  }
+ ],
+ "supports": [
+  {
+   "id": "heal_drink",
+   "name": "回復ドリンコ",
+   "heal": 30,
+   "useTime": 0.6,
+   "grade": "normal"
+  },
+  {
+   "id": "heal_kit",
+   "name": "救急キット",
+   "heal": 80,
+   "useTime": 1.6,
+   "grade": "rare"
+  },
+  {
+   "id": "shield_chip",
+   "name": "シールドチップ",
+   "shield": 40,
+   "useTime": 0.6,
+   "grade": "normal",
+   "grades": [
+    "normal",
+    "rare"
+   ],
+   "rareShield": 70
+  },
+  {
+   "id": "speed_drink",
+   "name": "スピードドリンコ",
+   "speedMult": 1.35,
+   "duration": 8,
+   "useTime": 0.2,
+   "grade": "normal"
+  },
+  {
+   "id": "charger",
+   "name": "必殺チャージャー",
+   "gauge": 50,
+   "useTime": 0.8,
+   "grade": "rare"
+  },
+  {
+   "id": "smoke_bomb",
+   "name": "煙幕弾",
+   "smoke": {
+    "radius": 5,
+    "life": 6
+   },
+   "useTime": 0.2,
+   "grade": "normal"
+  },
+  {
+   "id": "gachinko_radar",
+   "name": "ガチンコレーダー",
+   "reveal": 10,
+   "radius": 40,
+   "useTime": 0.6,
+   "grade": "rare"
+  },
+  {
+   "id": "cooldown_can",
+   "name": "クールダウン缶",
+   "resetCooldowns": true,
+   "useTime": 0.6,
+   "grade": "epic"
+  },
+  {
+   "id": "revive_charm",
+   "name": "復活の御守り",
+   "passive": true,
+   "reviveHp": 30,
+   "grade": "epic"
+  }
+ ],
+ "capsuleNote": "サモンカプセルは riders.json のフォームから自動で作る。基本・別フォーム＝ノーマル、強化＝レア。究極（ultimate）のカプセルは作らない（スーパーアイテムでなる）",
+ "armamentNote": "装着武器は riders.json の強化フォームから自動で作る（エピック・武器枠）。生身でも武器として使える",
+ "armament": {
+  "damage": 22,
+  "range": 3.0,
+  "angle": 110,
+  "cooldown": 0.5
+ },
+ "spawn": {
+  "perArea": 9,
+  "table": [
+   {
+    "what": "capsule_normal",
+    "weight": 32
+   },
+   {
+    "what": "capsule_rare",
+    "weight": 6
+   },
+   {
+    "what": "weapon",
+    "weight": 22
+   },
+   {
+    "what": "throw",
+    "weight": 8
+   },
+   {
+    "what": "support",
+    "weight": 30
+   },
+   {
+    "what": "ammo",
+    "weight": 2
+   }
+  ],
+  "itemBoxes": 4,
+  "capsuleTiers": {
+   "normal": [
+    "base",
+    "alt"
+   ],
+   "rare": [
+    "enhanced"
+   ],
+   "never": [
+    "ultimate"
+   ]
+  }
+ },
+ "elements": {
+  "fire": {
+   "name": "炎",
+   "burn": 2
+  },
+  "thunder": {
+   "name": "雷",
+   "stunChance": 0.15,
+   "stun": 0.3
+  },
+  "ice": {
+   "name": "氷",
+   "slow": 0.2,
+   "slowTime": 2
+  }
+ },
+ "super": {
+  "id": "super_item",
+  "name": "スーパーアイテム",
+  "type": "super",
+  "grade": "super",
+  "color": "#ffd600",
+  "note": "ライダーは誰でも使える（自分の究極形態になる）。怪人は取り込むと完全体になる"
+ },
+ "ammoBox": {
+  "id": "ammo_box",
+  "name": "弾の箱",
+  "refill": 1.0
+ },
+ "supplyDrop": {
+  "times": [
+   240,
+   480
+  ],
+  "contents": {
+   "count": 3,
+   "grade": "epic"
+  },
+  "warn": 20
+ }
 }

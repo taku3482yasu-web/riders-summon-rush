@@ -10,6 +10,7 @@ import { createEnemies } from './enemies.js';
 import { createZone } from './zone.js';
 import { createFighter } from './fighter.js';
 import { createBot } from './bot.js';
+import { capsuleForms } from '../core/rules.js';
 
 const BOT_NAMES = ['アカツキ', 'シグレ', 'ハヤテ', 'カゲロウ', 'ツバメ', 'イブキ', 'コハク', 'ナギ', 'ソウマ', 'ヒビキ', 'ミナト', 'レン', 'アオイ', 'カイ', 'ユズ', 'トキ', 'ホクト', 'ライカ', 'セツナ'];
 const CLOTHES = [0x3949ab, 0x00897b, 0x6d4c41, 0x5e35b1, 0x546e7a, 0xc0ca33, 0x00acc1, 0x8e24aa];
@@ -98,7 +99,7 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
     for (let i = humans.length; i < total; i++) {
       const kaijin = W.rng.next() < 0.3;
       const rider = W.rng.pick(data.riders);
-      const k = data.kaijin[0];
+      const k = W.rng.pick(data.kaijin);
       botCfgs.push({
         id: 'b' + i, name: names[(i - 1) % names.length], kind: kaijin ? 'kaijin' : 'rider',
         riderId: rider.id, kaijinId: k.id, difficulty: config.difficulty,
@@ -132,12 +133,12 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
     const items = [];
     if (config.side === 'rider') {
       const r = data.riderById[config.riderId];
-      for (const form of r.forms) items.push(W.items.makeCapsule(r, form));
+      for (const form of [...capsuleForms(data.items, r, 'normal'), ...capsuleForms(data.items, r, 'rare')]) items.push(W.items.makeCapsule(r, form));
       items.push(W.items.makeArmament(r));
       const other = data.riders.find(x => x.id !== r.id);
       items.push(W.items.makeCapsule(other, other.forms[0]));
     }
-    for (const w of data.items.weapons) items.push(W.items.makeWeapon(w, 'rare'));
+    for (const w of data.items.weapons) if (w.kind !== 'throw') items.push(W.items.makeWeapon(w, w.grades?.includes('rare') ? 'rare' : (w.grades?.[0] ?? 'rare'))); // 投げる武器は 4-8 で
     for (const s of data.items.supports) items.push(W.items.makeSupport(s));
     items.forEach((it, i) => {
       const a = (i / items.length) * Math.PI * 2;

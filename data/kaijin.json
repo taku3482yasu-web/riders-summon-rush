@@ -1,21 +1,914 @@
 [
-  {
-    "id": "east_attack", "name": "妖族・攻撃型", "tribe": "east", "role": "attack",
-    "tribeTrait": "霧や夜の中で見つかりにくい（フェーズ4で天気と一緒に追加）",
-    "color": "#c62828", "accent": "#ffeb3b",
-    "roleStats": { "hp": 0.9, "attack": 1.2, "speed": 0 },
-    "stages": [
-      { "id": "east_attack_1", "name": "小鬼童子",   "step": 1, "hp": 180, "speed": 6.5, "scale": 0.9, "skill": "oni_kanabou" },
-      { "id": "east_attack_2", "name": "赤鬼童子",   "step": 2, "hp": 300, "speed": 6.0, "scale": 1.15, "skill": "oni_tosshin" },
-      { "id": "east_attack_3", "name": "鬼武者童子", "step": 3, "hp": 400, "speed": 5.5, "scale": 1.35, "skill": "oni_onibi" },
-      { "id": "east_attack_4", "name": "酒呑童子",   "step": 4, "hp": 550, "speed": 5.5, "scale": 1.6 }
-    ],
-    "finishers": [
-      { "base": "oni_kishin_kanabou", "perfect": "oni_ooeyama" },
-      { "base": "oni_onibi_ootama",   "perfect": "oni_onibi_senbon" },
-      { "base": "oni_hyakki_otakebi", "perfect": "oni_hyakki_yakou" }
-    ],
-    "defaultFinisher": "oni_kishin_kanabou",
-    "absorbMoves": { "weapon": "absorb_weapon", "heal": "absorb_heal", "support": "absorb_support", "capsule": "absorb_capsule", "npc": "absorb_npc" }
-  }
+ {
+  "id": "east_attack",
+  "name": "妖族・攻撃型",
+  "tribe": "east",
+  "role": "attack",
+  "tribeTrait": "nightFogStealth",
+  "color": "#c62828",
+  "accent": "#ffeb3b",
+  "roleStats": {
+   "hp": 0.9,
+   "attack": 1.2,
+   "speed": 0
+  },
+  "stages": [
+   {
+    "id": "east_attack_1",
+    "name": "小鬼童子",
+    "step": 1,
+    "hp": 180,
+    "speed": 6.5,
+    "scale": 0.9,
+    "skill": "oni_kanabou"
+   },
+   {
+    "id": "east_attack_2",
+    "name": "赤鬼童子",
+    "step": 2,
+    "hp": 300,
+    "speed": 6.0,
+    "scale": 1.15,
+    "skill": "oni_tosshin"
+   },
+   {
+    "id": "east_attack_3",
+    "name": "鬼武者童子",
+    "step": 3,
+    "hp": 400,
+    "speed": 5.5,
+    "scale": 1.35,
+    "skill": "oni_onibi"
+   },
+   {
+    "id": "east_attack_4",
+    "name": "酒呑童子",
+    "step": 4,
+    "hp": 550,
+    "speed": 5.5,
+    "scale": 1.6
+   }
+  ],
+  "finishers": [
+   {
+    "base": "oni_kishin_kanabou",
+    "perfect": "oni_ooeyama"
+   },
+   {
+    "base": "oni_onibi_ootama",
+    "perfect": "oni_onibi_senbon"
+   },
+   {
+    "base": "oni_hyakki_otakebi",
+    "perfect": "oni_hyakki_yakou"
+   }
+  ],
+  "defaultFinisher": "oni_kishin_kanabou",
+  "absorbMoves": {
+   "weapon": "absorb_weapon",
+   "heal": "absorb_heal",
+   "support": "absorb_support",
+   "capsule": "absorb_capsule",
+   "npc": "absorb_npc"
+  },
+  "tribeTraitText": "夜・霧のとき、他の人の画面に表示される距離が30%短い",
+  "hudFrame": "ofuda",
+  "perfectDuration": 90
+ },
+ {
+  "id": "east_tank",
+  "name": "妖族・耐久型",
+  "tribe": "east",
+  "role": "tank",
+  "color": "#8d6e63",
+  "accent": "#ffe0b2",
+  "stages": [
+   {
+    "id": "east_tank_1",
+    "name": "小坊主",
+    "step": 1,
+    "hp": 180,
+    "speed": 6.5,
+    "scale": 0.9,
+    "skill": "east_tank_gorogoro"
+   },
+   {
+    "id": "east_tank_2",
+    "name": "ぬりかべ",
+    "step": 2,
+    "hp": 300,
+    "speed": 6.0,
+    "scale": 1.15,
+    "skill": "east_tank_fusagikabe"
+   },
+   {
+    "id": "east_tank_3",
+    "name": "大入道",
+    "step": 3,
+    "hp": 400,
+    "speed": 5.5,
+    "scale": 1.35,
+    "skill": "east_tank_fumitsuke"
+   },
+   {
+    "id": "east_tank_4",
+    "name": "だいだらぼっち",
+    "step": 4,
+    "hp": 550,
+    "speed": 5.5,
+    "scale": 1.6
+   }
+  ],
+  "finishers": [
+   {
+    "base": "east_tank_noshikakari",
+    "perfect": "east_tank_daichi_sanshou"
+   },
+   {
+    "base": "east_tank_ooiwa_nage",
+    "perfect": "east_tank_yama_otoshi"
+   },
+   {
+    "base": "east_tank_daichi_yurashi",
+    "perfect": "east_tank_daijishin"
+   }
+  ],
+  "defaultFinisher": "east_tank_noshikakari",
+  "absorbMoves": {
+   "weapon": "absorb_weapon",
+   "heal": "absorb_heal",
+   "support": "absorb_support",
+   "capsule": "absorb_capsule",
+   "npc": "absorb_npc"
+  },
+  "roleStats": {
+   "hp": 1.3,
+   "attack": 0.9,
+   "speed": -0.5
+  },
+  "tribeTrait": "nightFogStealth",
+  "tribeTraitText": "夜・霧のとき、他の人の画面に表示される距離が30%短い",
+  "hudFrame": "ofuda",
+  "perfectDuration": 90
+ },
+ {
+  "id": "east_disrupt",
+  "name": "妖族・妨害型",
+  "tribe": "east",
+  "role": "disrupt",
+  "color": "#424242",
+  "accent": "#e040fb",
+  "stages": [
+   {
+    "id": "east_disrupt_1",
+    "name": "小蜘蛛",
+    "step": 1,
+    "hp": 180,
+    "speed": 6.5,
+    "scale": 0.9,
+    "skill": "east_disrupt_itohaki"
+   },
+   {
+    "id": "east_disrupt_2",
+    "name": "大蜘蛛",
+    "step": 2,
+    "hp": 300,
+    "speed": 6.0,
+    "scale": 1.15,
+    "skill": "east_disrupt_kumonosu"
+   },
+   {
+    "id": "east_disrupt_3",
+    "name": "土蜘蛛",
+    "step": 3,
+    "hp": 400,
+    "speed": 5.5,
+    "scale": 1.35,
+    "skill": "east_disrupt_dokuga"
+   },
+   {
+    "id": "east_disrupt_4",
+    "name": "女郎蜘蛛",
+    "step": 4,
+    "hp": 550,
+    "speed": 5.5,
+    "scale": 1.6
+   }
+  ],
+  "finishers": [
+   {
+    "base": "east_disrupt_tsuchigumo_shibari",
+    "perfect": "east_disrupt_senbon_ito"
+   },
+   {
+    "base": "east_disrupt_dokuga_rengeki",
+    "perfect": "east_disrupt_moudoku_no_kiba"
+   },
+   {
+    "base": "east_disrupt_ito_no_yari",
+    "perfect": "east_disrupt_hyappon_itoyari"
+   }
+  ],
+  "defaultFinisher": "east_disrupt_tsuchigumo_shibari",
+  "absorbMoves": {
+   "weapon": "absorb_weapon",
+   "heal": "absorb_heal",
+   "support": "absorb_support",
+   "capsule": "absorb_capsule",
+   "npc": "absorb_npc"
+  },
+  "roleStats": {
+   "hp": 1.0,
+   "attack": 0.85,
+   "speed": 0.3
+  },
+  "tribeTrait": "nightFogStealth",
+  "tribeTraitText": "夜・霧のとき、他の人の画面に表示される距離が30%短い",
+  "hudFrame": "ofuda",
+  "perfectDuration": 90
+ },
+ {
+  "id": "west_attack",
+  "name": "魔族・攻撃型",
+  "tribe": "west",
+  "role": "attack",
+  "color": "#880e4f",
+  "accent": "#ff1744",
+  "stages": [
+   {
+    "id": "west_attack_1",
+    "name": "インプ",
+    "step": 1,
+    "hp": 180,
+    "speed": 6.5,
+    "scale": 0.9,
+    "skill": "west_attack_hikkaki"
+   },
+   {
+    "id": "west_attack_2",
+    "name": "ワーウルフ",
+    "step": 2,
+    "hp": 300,
+    "speed": 6.0,
+    "scale": 1.15,
+    "skill": "west_attack_ookami_no_tobikakari"
+   },
+   {
+    "id": "west_attack_3",
+    "name": "ヴァンパイア",
+    "step": 3,
+    "hp": 400,
+    "speed": 5.5,
+    "scale": 1.35,
+    "skill": "west_attack_kyuuketsu"
+   },
+   {
+    "id": "west_attack_4",
+    "name": "ヴァンパイアロード",
+    "step": 4,
+    "hp": 550,
+    "speed": 5.5,
+    "scale": 1.6
+   }
+  ],
+  "finishers": [
+   {
+    "base": "west_attack_blood_claw",
+    "perfect": "west_attack_bloody_dystopia"
+   },
+   {
+    "base": "west_attack_koumori_no_mure",
+    "perfect": "west_attack_kyuuketsu_koumori_no_arashi"
+   },
+   {
+    "base": "west_attack_chi_no_kiri",
+    "perfect": "west_attack_kougetsu_no_utage"
+   }
+  ],
+  "defaultFinisher": "west_attack_blood_claw",
+  "absorbMoves": {
+   "weapon": "absorb_weapon",
+   "heal": "absorb_heal",
+   "support": "absorb_support",
+   "capsule": "absorb_capsule",
+   "npc": "absorb_npc"
+  },
+  "roleStats": {
+   "hp": 0.9,
+   "attack": 1.2,
+   "speed": 0
+  },
+  "tribeTrait": "absorbHeal",
+  "tribeTraitText": "取り込むたびに最大HPの10%回復",
+  "hudFrame": "blood",
+  "perfectDuration": 90
+ },
+ {
+  "id": "west_tank",
+  "name": "魔族・耐久型",
+  "tribe": "west",
+  "role": "tank",
+  "color": "#546e7a",
+  "accent": "#80cbc4",
+  "stages": [
+   {
+    "id": "west_tank_1",
+    "name": "スライム",
+    "step": 1,
+    "hp": 180,
+    "speed": 6.5,
+    "scale": 0.9,
+    "skill": "west_tank_punipuni"
+   },
+   {
+    "id": "west_tank_2",
+    "name": "ゴーレム",
+    "step": 2,
+    "hp": 300,
+    "speed": 6.0,
+    "scale": 1.15,
+    "skill": "west_tank_iwa_no_kobushi"
+   },
+   {
+    "id": "west_tank_3",
+    "name": "ガーゴイル",
+    "step": 3,
+    "hp": 400,
+    "speed": 5.5,
+    "scale": 1.35,
+    "skill": "west_tank_sekika"
+   },
+   {
+    "id": "west_tank_4",
+    "name": "ベヒモス",
+    "step": 4,
+    "hp": 550,
+    "speed": 5.5,
+    "scale": 1.6
+   }
+  ],
+  "finishers": [
+   {
+    "base": "west_tank_golem_press",
+    "perfect": "west_tank_ooabare"
+   },
+   {
+    "base": "west_tank_ganseki_hou",
+    "perfect": "west_tank_ooiwa_hou"
+   },
+   {
+    "base": "west_tank_daichi_fuminarashi",
+    "perfect": "west_tank_sennen_no_jihibiki"
+   }
+  ],
+  "defaultFinisher": "west_tank_golem_press",
+  "absorbMoves": {
+   "weapon": "absorb_weapon",
+   "heal": "absorb_heal",
+   "support": "absorb_support",
+   "capsule": "absorb_capsule",
+   "npc": "absorb_npc"
+  },
+  "roleStats": {
+   "hp": 1.3,
+   "attack": 0.9,
+   "speed": -0.5
+  },
+  "tribeTrait": "absorbHeal",
+  "tribeTraitText": "取り込むたびに最大HPの10%回復",
+  "hudFrame": "blood",
+  "perfectDuration": 90
+ },
+ {
+  "id": "west_disrupt",
+  "name": "魔族・妨害型",
+  "tribe": "west",
+  "role": "disrupt",
+  "color": "#6a1b9a",
+  "accent": "#b9f6ca",
+  "stages": [
+   {
+    "id": "west_disrupt_1",
+    "name": "ピクシー",
+    "step": 1,
+    "hp": 180,
+    "speed": 6.5,
+    "scale": 0.9,
+    "skill": "west_disrupt_yousei_no_kona"
+   },
+   {
+    "id": "west_disrupt_2",
+    "name": "ウィッチ",
+    "step": 2,
+    "hp": 300,
+    "speed": 6.0,
+    "scale": 1.15,
+    "skill": "west_disrupt_noroi_no_kama"
+   },
+   {
+    "id": "west_disrupt_3",
+    "name": "バンシー",
+    "step": 3,
+    "hp": 400,
+    "speed": 5.5,
+    "scale": 1.35,
+    "skill": "west_disrupt_nageki_no_sakebi"
+   },
+   {
+    "id": "west_disrupt_4",
+    "name": "リリス",
+    "step": 4,
+    "hp": 550,
+    "speed": 5.5,
+    "scale": 1.6
+   }
+  ],
+  "finishers": [
+   {
+    "base": "west_disrupt_banshee_no_zekkyou",
+    "perfect": "west_disrupt_yoru_no_madowashi"
+   },
+   {
+    "base": "west_disrupt_noroi_no_tsume",
+    "perfect": "west_disrupt_daraku_no_tsume"
+   },
+   {
+    "base": "west_disrupt_majo_no_oogama",
+    "perfect": "west_disrupt_majo_no_utage"
+   }
+  ],
+  "defaultFinisher": "west_disrupt_banshee_no_zekkyou",
+  "absorbMoves": {
+   "weapon": "absorb_weapon",
+   "heal": "absorb_heal",
+   "support": "absorb_support",
+   "capsule": "absorb_capsule",
+   "npc": "absorb_npc"
+  },
+  "roleStats": {
+   "hp": 1.0,
+   "attack": 0.85,
+   "speed": 0.3
+  },
+  "tribeTrait": "absorbHeal",
+  "tribeTraitText": "取り込むたびに最大HPの10%回復",
+  "hudFrame": "blood",
+  "perfectDuration": 90
+ },
+ {
+  "id": "north_attack",
+  "name": "霜族・攻撃型",
+  "tribe": "north",
+  "role": "attack",
+  "color": "#90a4ae",
+  "accent": "#e1f5fe",
+  "stages": [
+   {
+    "id": "north_attack_1",
+    "name": "氷狼の子",
+    "step": 1,
+    "hp": 180,
+    "speed": 6.5,
+    "scale": 0.9,
+    "skill": "north_attack_koori_no_kiba"
+   },
+   {
+    "id": "north_attack_2",
+    "name": "スコル",
+    "step": 2,
+    "hp": 300,
+    "speed": 6.0,
+    "scale": 1.15,
+    "skill": "north_attack_mure_no_tooboe"
+   },
+   {
+    "id": "north_attack_3",
+    "name": "ハティ",
+    "step": 3,
+    "hp": 400,
+    "speed": 5.5,
+    "scale": 1.35,
+    "skill": "north_attack_tsukigui_no_chouyaku"
+   },
+   {
+    "id": "north_attack_4",
+    "name": "フェンリル",
+    "step": 4,
+    "hp": 550,
+    "speed": 5.5,
+    "scale": 1.6
+   }
+  ],
+  "finishers": [
+   {
+    "base": "north_attack_sourou_no_kyougeki",
+    "perfect": "north_attack_kamigurai"
+   },
+   {
+    "base": "north_attack_koori_no_houkou",
+    "perfect": "north_attack_gokkan_no_houkou"
+   },
+   {
+    "base": "north_attack_fubuki_no_kari",
+    "perfect": "north_attack_byakuya_no_ookari"
+   }
+  ],
+  "defaultFinisher": "north_attack_sourou_no_kyougeki",
+  "absorbMoves": {
+   "weapon": "absorb_weapon",
+   "heal": "absorb_heal",
+   "support": "absorb_support",
+   "capsule": "absorb_capsule",
+   "npc": "absorb_npc"
+  },
+  "roleStats": {
+   "hp": 0.9,
+   "attack": 1.2,
+   "speed": 0
+  },
+  "tribeTrait": "chill",
+  "tribeTraitText": "攻撃が当たると相手が2秒間、10%遅くなる",
+  "hudFrame": "icecrack",
+  "perfectDuration": 90
+ },
+ {
+  "id": "north_tank",
+  "name": "霜族・耐久型",
+  "tribe": "north",
+  "role": "tank",
+  "color": "#b0bec5",
+  "accent": "#80d8ff",
+  "stages": [
+   {
+    "id": "north_tank_1",
+    "name": "雪小人",
+    "step": 1,
+    "hp": 180,
+    "speed": 6.5,
+    "scale": 0.9,
+    "skill": "north_tank_yukidama_nage"
+   },
+   {
+    "id": "north_tank_2",
+    "name": "トロール",
+    "step": 2,
+    "hp": 300,
+    "speed": 6.0,
+    "scale": 1.15,
+    "skill": "north_tank_konbou_tataki"
+   },
+   {
+    "id": "north_tank_3",
+    "name": "霜の巨人",
+    "step": 3,
+    "hp": 400,
+    "speed": 5.5,
+    "scale": 1.35,
+    "skill": "north_tank_shimo_no_yoroi"
+   },
+   {
+    "id": "north_tank_4",
+    "name": "ユミル",
+    "step": 4,
+    "hp": 550,
+    "speed": 5.5,
+    "scale": 1.6
+   }
+  ],
+  "finishers": [
+   {
+    "base": "north_tank_shimokyojin_no_daichiwari",
+    "perfect": "north_tank_hyouga_no_houraku"
+   },
+   {
+    "base": "north_tank_kyojin_no_nigiritsubushi",
+    "perfect": "north_tank_kyoshin_no_akugeki"
+   },
+   {
+    "base": "north_tank_hyoukai_otoshi",
+    "perfect": "north_tank_eikyuu_toudo"
+   }
+  ],
+  "defaultFinisher": "north_tank_shimokyojin_no_daichiwari",
+  "absorbMoves": {
+   "weapon": "absorb_weapon",
+   "heal": "absorb_heal",
+   "support": "absorb_support",
+   "capsule": "absorb_capsule",
+   "npc": "absorb_npc"
+  },
+  "roleStats": {
+   "hp": 1.3,
+   "attack": 0.9,
+   "speed": -0.5
+  },
+  "tribeTrait": "chill",
+  "tribeTraitText": "攻撃が当たると相手が2秒間、10%遅くなる",
+  "hudFrame": "icecrack",
+  "perfectDuration": 90
+ },
+ {
+  "id": "north_disrupt",
+  "name": "霜族・妨害型",
+  "tribe": "north",
+  "role": "disrupt",
+  "color": "#37474f",
+  "accent": "#a7ffeb",
+  "stages": [
+   {
+    "id": "north_disrupt_1",
+    "name": "霧の小人",
+    "step": 1,
+    "hp": 180,
+    "speed": 6.5,
+    "scale": 0.9,
+    "skill": "north_disrupt_kirigakure"
+   },
+   {
+    "id": "north_disrupt_2",
+    "name": "ニヴルの亡霊",
+    "step": 2,
+    "hp": 300,
+    "speed": 6.0,
+    "scale": 1.15,
+    "skill": "north_disrupt_bourei_no_te"
+   },
+   {
+    "id": "north_disrupt_3",
+    "name": "ヘルの使い",
+    "step": 3,
+    "hp": 400,
+    "speed": 5.5,
+    "scale": 1.35,
+    "skill": "north_disrupt_meifu_no_samuke"
+   },
+   {
+    "id": "north_disrupt_4",
+    "name": "ヘル",
+    "step": 4,
+    "hp": 550,
+    "speed": 5.5,
+    "scale": 1.6
+   }
+  ],
+  "finishers": [
+   {
+    "base": "north_disrupt_hel_no_mon",
+    "perfect": "north_disrupt_shisha_no_koushin"
+   },
+   {
+    "base": "north_disrupt_meifu_no_te",
+    "perfect": "north_disrupt_shinigami_no_te"
+   },
+   {
+    "base": "north_disrupt_bourei_no_kusari",
+    "perfect": "north_disrupt_meifu_no_ookusari"
+   }
+  ],
+  "defaultFinisher": "north_disrupt_hel_no_mon",
+  "absorbMoves": {
+   "weapon": "absorb_weapon",
+   "heal": "absorb_heal",
+   "support": "absorb_support",
+   "capsule": "absorb_capsule",
+   "npc": "absorb_npc"
+  },
+  "roleStats": {
+   "hp": 1.0,
+   "attack": 0.85,
+   "speed": 0.3
+  },
+  "tribeTrait": "chill",
+  "tribeTraitText": "攻撃が当たると相手が2秒間、10%遅くなる",
+  "hudFrame": "icecrack",
+  "perfectDuration": 90
+ },
+ {
+  "id": "south_attack",
+  "name": "陽族・攻撃型",
+  "tribe": "south",
+  "role": "attack",
+  "color": "#f9a825",
+  "accent": "#00e676",
+  "stages": [
+   {
+    "id": "south_attack_1",
+    "name": "ジャガーの子",
+    "step": 1,
+    "hp": 180,
+    "speed": 6.5,
+    "scale": 0.9,
+    "skill": "south_attack_kiba_no_ichigeki"
+   },
+   {
+    "id": "south_attack_2",
+    "name": "ジャガー戦士",
+    "step": 2,
+    "hp": 300,
+    "speed": 6.0,
+    "scale": 1.15,
+    "skill": "south_attack_kokuyouseki_no_ken"
+   },
+   {
+    "id": "south_attack_3",
+    "name": "太陽の鷲戦士",
+    "step": 3,
+    "hp": 400,
+    "speed": 5.5,
+    "scale": 1.35,
+    "skill": "south_attack_taiyou_no_hane"
+   },
+   {
+    "id": "south_attack_4",
+    "name": "ケツァルコアトル",
+    "step": 4,
+    "hp": 550,
+    "speed": 5.5,
+    "scale": 1.6
+   }
+  ],
+  "finishers": [
+   {
+    "base": "south_attack_taiyou_no_washi_no_kyuukouka",
+    "perfect": "south_attack_umou_no_ooarashi"
+   },
+   {
+    "base": "south_attack_taiyou_kousen",
+    "perfect": "south_attack_tenyoukou"
+   },
+   {
+    "base": "south_attack_hane_no_tatsumaki",
+    "perfect": "south_attack_taiyoushin_no_mai"
+   }
+  ],
+  "defaultFinisher": "south_attack_taiyou_no_washi_no_kyuukouka",
+  "absorbMoves": {
+   "weapon": "absorb_weapon",
+   "heal": "absorb_heal",
+   "support": "absorb_support",
+   "capsule": "absorb_capsule",
+   "npc": "absorb_npc"
+  },
+  "roleStats": {
+   "hp": 0.9,
+   "attack": 1.2,
+   "speed": 0
+  },
+  "tribeTrait": "sunPower",
+  "tribeTraitText": "昼の晴れ、または砂地で攻撃力+10%",
+  "hudFrame": "goldsand",
+  "perfectDuration": 90
+ },
+ {
+  "id": "south_tank",
+  "name": "陽族・耐久型",
+  "tribe": "south",
+  "role": "tank",
+  "color": "#a1887f",
+  "accent": "#ffd54f",
+  "stages": [
+   {
+    "id": "south_tank_1",
+    "name": "スカラベ",
+    "step": 1,
+    "hp": 180,
+    "speed": 6.5,
+    "scale": 0.9,
+    "skill": "south_tank_sunadama_korogashi"
+   },
+   {
+    "id": "south_tank_2",
+    "name": "ミイラ",
+    "step": 2,
+    "hp": 300,
+    "speed": 6.0,
+    "scale": 1.15,
+    "skill": "south_tank_houtai_maki"
+   },
+   {
+    "id": "south_tank_3",
+    "name": "石像兵",
+    "step": 3,
+    "hp": 400,
+    "speed": 5.5,
+    "scale": 1.35,
+    "skill": "south_tank_ishi_no_yari_tsuki"
+   },
+   {
+    "id": "south_tank_4",
+    "name": "スフィンクス",
+    "step": 4,
+    "hp": 550,
+    "speed": 5.5,
+    "scale": 1.6
+   }
+  ],
+  "finishers": [
+   {
+    "base": "south_tank_sagan_no_taiken",
+    "perfect": "south_tank_oubo_no_mamori"
+   },
+   {
+    "base": "south_tank_sekichuu_tobashi",
+    "perfect": "south_tank_obelisk_hou"
+   },
+   {
+    "base": "south_tank_ryuusa",
+    "perfect": "south_tank_sabaku_no_oouzu"
+   }
+  ],
+  "defaultFinisher": "south_tank_sagan_no_taiken",
+  "absorbMoves": {
+   "weapon": "absorb_weapon",
+   "heal": "absorb_heal",
+   "support": "absorb_support",
+   "capsule": "absorb_capsule",
+   "npc": "absorb_npc"
+  },
+  "roleStats": {
+   "hp": 1.3,
+   "attack": 0.9,
+   "speed": -0.5
+  },
+  "tribeTrait": "sunPower",
+  "tribeTraitText": "昼の晴れ、または砂地で攻撃力+10%",
+  "hudFrame": "goldsand",
+  "perfectDuration": 90
+ },
+ {
+  "id": "south_disrupt",
+  "name": "陽族・妨害型",
+  "tribe": "south",
+  "role": "disrupt",
+  "color": "#4e342e",
+  "accent": "#ff9100",
+  "stages": [
+   {
+    "id": "south_disrupt_1",
+    "name": "小さな呪術師",
+    "step": 1,
+    "hp": 180,
+    "speed": 6.5,
+    "scale": 0.9,
+    "skill": "south_disrupt_noroi_no_ningyou"
+   },
+   {
+    "id": "south_disrupt_2",
+    "name": "砂嵐の精",
+    "step": 2,
+    "hp": 300,
+    "speed": 6.0,
+    "scale": 1.15,
+    "skill": "south_disrupt_sunaarashi"
+   },
+   {
+    "id": "south_disrupt_3",
+    "name": "冥界の番人",
+    "step": 3,
+    "hp": 400,
+    "speed": 5.5,
+    "scale": 1.35,
+    "skill": "south_disrupt_meikai_no_kusari"
+   },
+   {
+    "id": "south_disrupt_4",
+    "name": "アポピス",
+    "step": 4,
+    "hp": 550,
+    "speed": 5.5,
+    "scale": 1.6
+   }
+  ],
+  "finishers": [
+   {
+    "base": "south_disrupt_meikai_no_shinpan",
+    "perfect": "south_disrupt_nisshoku"
+   },
+   {
+    "base": "south_disrupt_meikai_no_kama",
+    "perfect": "south_disrupt_konton_no_kiba"
+   },
+   {
+    "base": "south_disrupt_noroi_no_ya",
+    "perfect": "south_disrupt_yami_no_daija"
+   }
+  ],
+  "defaultFinisher": "south_disrupt_meikai_no_shinpan",
+  "absorbMoves": {
+   "weapon": "absorb_weapon",
+   "heal": "absorb_heal",
+   "support": "absorb_support",
+   "capsule": "absorb_capsule",
+   "npc": "absorb_npc"
+  },
+  "roleStats": {
+   "hp": 1.0,
+   "attack": 0.85,
+   "speed": 0.3
+  },
+  "tribeTrait": "sunPower",
+  "tribeTraitText": "昼の晴れ、または砂地で攻撃力+10%",
+  "hudFrame": "goldsand",
+  "perfectDuration": 90
+ }
 ]

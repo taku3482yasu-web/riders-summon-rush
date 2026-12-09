@@ -1,62 +1,1424 @@
 [
-  {
-    "id": "homura", "name": "焔", "reading": "ホムラ", "beast": "火竜",
-    "color": "#e53935", "accent": "#ffd54f",
-    "stats": { "hp": 1.0, "attack": 1.0, "speed": 0 },
-    "skills": ["homura_kaenzan", "homura_bakuen_dash", "homura_ryurin", "homura_hibashira", "homura_homuradama", "homura_shakunetsu", "homura_houkou", "homura_moeutsuri"],
-    "finishers": ["homura_ryugazan", "homura_karyu_shourai", "homura_shoudo_kyaku"],
-    "defaultSkills": ["homura_kaenzan", "homura_bakuen_dash", "homura_homuradama"],
-    "defaultFinisher": "homura_shoudo_kyaku",
-    "forms": [
-      { "id": "homura_base",  "name": "焔",   "tier": "base", "weapon": "炎の剣", "look": { "color": "#e53935", "accent": "#ffd54f" },
-        "stats": { "hp": 1.0, "attack": 1.0, "speed": 0 }, "special": "homura_enken" },
-      { "id": "homura_rekka", "name": "烈火", "tier": "alt",  "weapon": "二刀",   "look": { "color": "#ff7043", "accent": "#fff59d" },
-        "stats": { "hp": 0.85, "attack": 0.9, "speed": 1.0 }, "special": "homura_souen_ranbu", "finisherBonus": "最後に二刀の追い斬り" },
-      { "id": "homura_gouka", "name": "業火", "tier": "alt",  "weapon": "大斧",   "look": { "color": "#b71c1c", "accent": "#ffab00" },
-        "stats": { "hp": 1.15, "attack": 1.15, "speed": -1.0 }, "special": "homura_ono_wari", "finisherBonus": "当たった場所に炎の爆発" },
-      { "id": "homura_ryugai", "name": "竜鎧", "tier": "enhanced", "weapon": "火竜の大剣", "look": { "color": "#c62828", "accent": "#ffd600", "armor": true },
-        "stats": { "hp": 1.0, "attack": 1.1, "speed": -0.3 }, "special": "homura_taiken_senpu",
-        "finisherChange": { "homura_ryugazan": "homura_ryuouzan", "homura_karyu_shourai": "homura_karyu_soushourai", "homura_shoudo_kyaku": "homura_ryugai_shoudo_kyaku" } }
-    ]
+ {
+  "id": "homura",
+  "name": "焔",
+  "reading": "ホムラ",
+  "beast": "火竜",
+  "color": "#e53935",
+  "accent": "#ffd54f",
+  "stats": {
+   "hp": 1.0,
+   "attack": 1.0,
+   "speed": 0
   },
-  {
-    "id": "raiden", "name": "雷電", "reading": "ライデン", "beast": "雷鳥",
-    "color": "#fdd835", "accent": "#212121",
-    "stats": { "hp": 0.95, "attack": 1.0, "speed": 0.5 },
-    "skills": ["raiden_inazuma", "raiden_raikou_step", "raiden_renraigeki", "raiden_houden", "raiden_hane", "raiden_taiden", "raiden_mahi", "raiden_hirai"],
-    "finishers": ["raiden_senbon", "raiden_hishou_kyaku", "raiden_banrai"],
-    "defaultSkills": ["raiden_inazuma", "raiden_raikou_step", "raiden_hane"],
-    "defaultFinisher": "raiden_hishou_kyaku",
-    "forms": [
-      { "id": "raiden_base",   "name": "雷電", "tier": "base", "weapon": "雷の短槍", "look": { "color": "#fdd835", "accent": "#212121" },
-        "stats": { "hp": 1.0, "attack": 1.0, "speed": 0 }, "special": "raiden_denkouken" },
-      { "id": "raiden_senkou", "name": "閃光", "tier": "alt",  "weapon": "短剣",     "look": { "color": "#fff9c4", "accent": "#ffd600" },
-        "stats": { "hp": 0.85, "attack": 0.9, "speed": 1.0 }, "special": "raiden_senkou_renzan", "finisherBonus": "出るまでの時間が短くなる" },
-      { "id": "raiden_gourai", "name": "轟雷", "tier": "alt",  "weapon": "槍",       "look": { "color": "#f9a825", "accent": "#5e35b1" },
-        "stats": { "hp": 1.15, "attack": 1.15, "speed": -1.0 }, "special": "raiden_raisou_nage", "finisherBonus": "当たった場所に追加の落雷" },
-      { "id": "raiden_raiyoku", "name": "雷翼", "tier": "enhanced", "weapon": "雷鳥の翼", "look": { "color": "#ffca28", "accent": "#212121", "armor": true },
-        "stats": { "hp": 1.0, "attack": 1.1, "speed": 0.5 }, "special": "raiden_hikou",
-        "finisherChange": { "raiden_senbon": "raiden_manbon", "raiden_hishou_kyaku": "raiden_kaminari_kyaku", "raiden_banrai": "raiden_tenrai" } }
-    ]
+  "skills": [
+   "homura_kaenzan",
+   "homura_bakuen_dash",
+   "homura_ryurin",
+   "homura_hibashira",
+   "homura_homuradama",
+   "homura_shakunetsu",
+   "homura_houkou",
+   "homura_moeutsuri"
+  ],
+  "finishers": [
+   "homura_ryugazan",
+   "homura_karyu_shourai",
+   "homura_shoudo_kyaku"
+  ],
+  "defaultSkills": [
+   "homura_kaenzan",
+   "homura_bakuen_dash",
+   "homura_homuradama"
+  ],
+  "defaultFinisher": "homura_shoudo_kyaku",
+  "forms": [
+   {
+    "id": "homura_base",
+    "name": "焔",
+    "tier": "base",
+    "weapon": "炎の剣",
+    "look": {
+     "color": "#e53935",
+     "accent": "#ffd54f"
+    },
+    "stats": {
+     "hp": 1.0,
+     "attack": 1.0,
+     "speed": 0
+    },
+    "special": "homura_enken"
+   },
+   {
+    "id": "homura_rekka",
+    "name": "烈火",
+    "tier": "alt",
+    "weapon": "二刀",
+    "look": {
+     "color": "#ff7043",
+     "accent": "#fff59d"
+    },
+    "stats": {
+     "hp": 0.85,
+     "attack": 0.9,
+     "speed": 1.0
+    },
+    "special": "homura_souen_ranbu",
+    "finisherBonus": {
+     "text": "最後に二刀の追い斬り",
+     "fx": "followSlash"
+    }
+   },
+   {
+    "id": "homura_gouka",
+    "name": "業火",
+    "tier": "alt",
+    "weapon": "大斧",
+    "look": {
+     "color": "#b71c1c",
+     "accent": "#ffab00"
+    },
+    "stats": {
+     "hp": 1.15,
+     "attack": 1.15,
+     "speed": -1.0
+    },
+    "special": "homura_ono_wari",
+    "finisherBonus": {
+     "text": "当たった場所に炎の爆発",
+     "fx": "explosion"
+    }
+   },
+   {
+    "id": "homura_ryugai",
+    "name": "竜鎧",
+    "tier": "enhanced",
+    "weapon": "火竜の大剣",
+    "look": {
+     "color": "#c62828",
+     "accent": "#ffd600",
+     "armor": true
+    },
+    "stats": {
+     "hp": 1.0,
+     "attack": 1.1,
+     "speed": -0.3
+    },
+    "special": "homura_taiken_senpu",
+    "finisherChange": {
+     "homura_ryugazan": "homura_ryuouzan",
+     "homura_karyu_shourai": "homura_karyu_soushourai",
+     "homura_shoudo_kyaku": "homura_ryugai_shoudo_kyaku"
+    }
+   },
+   {
+    "id": "homura_kiwami",
+    "name": "焔極",
+    "tier": "ultimate",
+    "weapon": "召喚獣の力",
+    "look": {
+     "color": "#fff3e0",
+     "accent": "#ff1744",
+     "armor": true,
+     "wings": true
+    },
+    "stats": {
+     "hp": 1.0,
+     "attack": 1.25,
+     "speed": 0.5
+    },
+    "special": "homura_kiwami_enyoku",
+    "finisherChange": {
+     "homura_ryugazan": "homura_kiwami_tenshouzan",
+     "homura_karyu_shourai": "homura_kiwami_karyuou",
+     "homura_shoudo_kyaku": "homura_kiwami_tenzuikyaku"
+    },
+    "duration": 90,
+    "trait": "glide",
+    "source": "super_item"
+   }
+  ],
+  "no": 1
+ },
+ {
+  "id": "raiden",
+  "name": "雷電",
+  "reading": "ライデン",
+  "beast": "雷鳥",
+  "color": "#fdd835",
+  "accent": "#212121",
+  "stats": {
+   "hp": 0.95,
+   "attack": 1.0,
+   "speed": 0.5
   },
-  {
-    "id": "tekki", "name": "鉄騎", "reading": "テッキ", "beast": "機甲カブト",
-    "color": "#78909c", "accent": "#69f0ae",
-    "stats": { "hp": 1.05, "attack": 1.0, "speed": -0.3 },
-    "skills": ["tekki_sokusha", "tekki_turret", "tekki_mine", "tekki_grenade", "tekki_soukou", "tekki_jet", "tekki_radar", "tekki_shuuri"],
-    "finishers": ["tekki_jet_stream", "tekki_kouchuhou", "tekki_bakugeki"],
-    "defaultSkills": ["tekki_sokusha", "tekki_turret", "tekki_grenade"],
-    "defaultFinisher": "tekki_jet_stream",
-    "forms": [
-      { "id": "tekki_base",    "name": "鉄騎", "tier": "base", "weapon": "腕の銃", "look": { "color": "#78909c", "accent": "#69f0ae" },
-        "stats": { "hp": 1.0, "attack": 1.0, "speed": 0 }, "special": "tekki_tackle" },
-      { "id": "tekki_hougeki", "name": "砲撃", "tier": "alt",  "weapon": "肩の大砲", "look": { "color": "#546e7a", "accent": "#ff8f00" },
-        "stats": { "hp": 1.15, "attack": 1.15, "speed": -1.0 }, "special": "tekki_ryudanhou", "finisherBonus": "最後に大砲の一発" },
-      { "id": "tekki_kouhei",  "name": "工兵", "tier": "alt",  "weapon": "工具",     "look": { "color": "#8d6e63", "accent": "#ffee58" },
-        "stats": { "hp": 0.9, "attack": 0.9, "speed": 0.5 }, "special": "tekki_drone", "finisherBonus": "使った場所に地雷が残る" },
-      { "id": "tekki_juusoukou", "name": "重装甲", "tier": "enhanced", "weapon": "ガトリング", "look": { "color": "#455a64", "accent": "#00e676", "armor": true },
-        "stats": { "hp": 1.15, "attack": 1.1, "speed": -0.8 }, "special": "tekki_gatling",
-        "finisherChange": { "tekki_jet_stream": "tekki_mega_strike", "tekki_kouchuhou": "tekki_kouchuhou_max", "tekki_bakugeki": "tekki_juutan" } }
-    ]
-  }
+  "skills": [
+   "raiden_inazuma",
+   "raiden_raikou_step",
+   "raiden_renraigeki",
+   "raiden_houden",
+   "raiden_hane",
+   "raiden_taiden",
+   "raiden_mahi",
+   "raiden_hirai"
+  ],
+  "finishers": [
+   "raiden_senbon",
+   "raiden_hishou_kyaku",
+   "raiden_banrai"
+  ],
+  "defaultSkills": [
+   "raiden_inazuma",
+   "raiden_raikou_step",
+   "raiden_hane"
+  ],
+  "defaultFinisher": "raiden_hishou_kyaku",
+  "forms": [
+   {
+    "id": "raiden_base",
+    "name": "雷電",
+    "tier": "base",
+    "weapon": "雷の短槍",
+    "look": {
+     "color": "#fdd835",
+     "accent": "#212121"
+    },
+    "stats": {
+     "hp": 1.0,
+     "attack": 1.0,
+     "speed": 0
+    },
+    "special": "raiden_denkouken"
+   },
+   {
+    "id": "raiden_senkou",
+    "name": "閃光",
+    "tier": "alt",
+    "weapon": "短剣",
+    "look": {
+     "color": "#fff9c4",
+     "accent": "#ffd600"
+    },
+    "stats": {
+     "hp": 0.85,
+     "attack": 0.9,
+     "speed": 1.0
+    },
+    "special": "raiden_senkou_renzan",
+    "finisherBonus": {
+     "text": "出るまでの時間が短くなる",
+     "fx": "quick"
+    }
+   },
+   {
+    "id": "raiden_gourai",
+    "name": "轟雷",
+    "tier": "alt",
+    "weapon": "槍",
+    "look": {
+     "color": "#f9a825",
+     "accent": "#5e35b1"
+    },
+    "stats": {
+     "hp": 1.15,
+     "attack": 1.15,
+     "speed": -1.0
+    },
+    "special": "raiden_raisou_nage",
+    "finisherBonus": {
+     "text": "当たった場所に追加の落雷",
+     "fx": "lightning"
+    }
+   },
+   {
+    "id": "raiden_raiyoku",
+    "name": "雷翼",
+    "tier": "enhanced",
+    "weapon": "雷鳥の翼",
+    "look": {
+     "color": "#ffca28",
+     "accent": "#212121",
+     "armor": true
+    },
+    "stats": {
+     "hp": 1.0,
+     "attack": 1.1,
+     "speed": 0.5
+    },
+    "special": "raiden_hikou",
+    "finisherChange": {
+     "raiden_senbon": "raiden_manbon",
+     "raiden_hishou_kyaku": "raiden_kaminari_kyaku",
+     "raiden_banrai": "raiden_tenrai"
+    }
+   },
+   {
+    "id": "raiden_kiwami",
+    "name": "雷電極",
+    "tier": "ultimate",
+    "weapon": "召喚獣の力",
+    "look": {
+     "color": "#ffd600",
+     "accent": "#ffffff",
+     "armor": true,
+     "wings": true
+    },
+    "stats": {
+     "hp": 1.0,
+     "attack": 1.25,
+     "speed": 0.5
+    },
+    "special": "raiden_kiwami_tenni",
+    "finisherChange": {
+     "raiden_senbon": "raiden_kiwami_senrai",
+     "raiden_hishou_kyaku": "raiden_kiwami_tenmei_kyaku",
+     "raiden_banrai": "raiden_kiwami_shuurai"
+    },
+    "duration": 90,
+    "trait": "flight",
+    "source": "super_item"
+   }
+  ],
+  "no": 2
+ },
+ {
+  "id": "hyourou",
+  "name": "氷狼",
+  "reading": "ヒョウロウ",
+  "beast": "白狼",
+  "color": "#4fc3f7",
+  "accent": "#e1f5fe",
+  "stats": {
+   "hp": 1.05,
+   "attack": 0.95,
+   "speed": 0
+  },
+  "battle": "足止めと防御",
+  "skills": [
+   "hyourou_hyousou",
+   "hyourou_hyouketsu_yuka",
+   "hyourou_hyouheki",
+   "hyourou_ice_lance",
+   "hyourou_tooboe",
+   "hyourou_kogoeru_toiki",
+   "hyourou_hyougai",
+   "hyourou_yukemuri"
+  ],
+  "finishers": [
+   "hyourou_hakurou_hyougeki_kyaku",
+   "hyourou_zettai_reido",
+   "hyourou_hyougoku"
+  ],
+  "defaultSkills": [
+   "hyourou_hyousou",
+   "hyourou_hyouketsu_yuka",
+   "hyourou_hyouheki"
+  ],
+  "defaultFinisher": "hyourou_hakurou_hyougeki_kyaku",
+  "forms": [
+   {
+    "id": "hyourou_base",
+    "name": "氷狼",
+    "tier": "base",
+    "weapon": "氷の爪",
+    "look": {
+     "color": "#4fc3f7",
+     "accent": "#e1f5fe"
+    },
+    "stats": {
+     "hp": 1.0,
+     "attack": 1.0,
+     "speed": 0
+    },
+    "special": "hyourou_hyougagami"
+   },
+   {
+    "id": "hyourou_fubuki",
+    "name": "吹雪",
+    "tier": "alt",
+    "weapon": "氷の銃",
+    "look": {
+     "color": "#81d4fa",
+     "accent": "#ffffff"
+    },
+    "stats": {
+     "hp": 0.9,
+     "attack": 0.95,
+     "speed": 0.5
+    },
+    "special": "hyourou_hyoudan_ransha",
+    "finisherBonus": {
+     "text": "氷の弾が追加で飛び散る",
+     "fx": "iceShards"
+    }
+   },
+   {
+    "id": "hyourou_hyouheki_form",
+    "name": "氷壁",
+    "tier": "alt",
+    "weapon": "大盾",
+    "look": {
+     "color": "#0288d1",
+     "accent": "#b3e5fc"
+    },
+    "stats": {
+     "hp": 1.25,
+     "attack": 0.9,
+     "speed": -1.0
+    },
+    "special": "hyourou_tate_tosshin",
+    "finisherBonus": {
+     "text": "使った後に自分の前に氷の壁が残る",
+     "fx": "iceWall"
+    }
+   },
+   {
+    "id": "hyourou_hakuroukai",
+    "name": "白狼鎧",
+    "tier": "enhanced",
+    "weapon": "狼の爪ガントレット",
+    "look": {
+     "color": "#e3f2fd",
+     "accent": "#4fc3f7",
+     "armor": true
+    },
+    "stats": {
+     "hp": 1.1,
+     "attack": 1.1,
+     "speed": -0.3
+    },
+    "special": "hyourou_hakurou_ransou",
+    "finisherChange": {
+     "hyourou_hakurou_hyougeki_kyaku": "hyourou_hyougaki_kyaku",
+     "hyourou_zettai_reido": "hyourou_hyougasou",
+     "hyourou_hyougoku": "hyourou_hakugin_sekai"
+    }
+   },
+   {
+    "id": "hyourou_kiwami",
+    "name": "氷狼極",
+    "tier": "ultimate",
+    "weapon": "召喚獣の力",
+    "look": {
+     "color": "#e0f7fa",
+     "accent": "#ffffff",
+     "armor": true,
+     "cape": true
+    },
+    "stats": {
+     "hp": 1.0,
+     "attack": 1.25,
+     "speed": 0.5
+    },
+    "special": "hyourou_kiwami_fubuki",
+    "finisherChange": {
+     "hyourou_hakurou_hyougeki_kyaku": "hyourou_kiwami_eikyuu_kyaku",
+     "hyourou_zettai_reido": "hyourou_kiwami_hyoutensou",
+     "hyourou_hyougoku": "hyourou_kiwami_ginsekai"
+    },
+    "duration": 90,
+    "trait": "slowAura",
+    "source": "super_item"
+   }
+  ],
+  "no": 3
+ },
+ {
+  "id": "shippuu",
+  "name": "疾風",
+  "reading": "シップウ",
+  "beast": "大鷲",
+  "color": "#43a047",
+  "accent": "#c5e1a5",
+  "stats": {
+   "hp": 0.95,
+   "attack": 1.0,
+   "speed": 0.2,
+   "jump": 1.15
+  },
+  "battle": "空中戦・大ジャンプ",
+  "skills": [
+   "shippuu_senpuu_kyaku",
+   "shippuu_air_jump",
+   "shippuu_kaze_no_yaiba",
+   "shippuu_oikaze",
+   "shippuu_kyuukouka_kick",
+   "shippuu_tatsumaki",
+   "shippuu_kaze_no_tate",
+   "shippuu_kakkuu"
+  ],
+  "finishers": [
+   "shippuu_oowashi_tenshou_kyaku",
+   "shippuu_reppuu_no_ya",
+   "shippuu_tenran"
+  ],
+  "defaultSkills": [
+   "shippuu_senpuu_kyaku",
+   "shippuu_air_jump",
+   "shippuu_kaze_no_yaiba"
+  ],
+  "defaultFinisher": "shippuu_oowashi_tenshou_kyaku",
+  "forms": [
+   {
+    "id": "shippuu_base",
+    "name": "疾風",
+    "tier": "base",
+    "weapon": "風の小刀",
+    "look": {
+     "color": "#43a047",
+     "accent": "#c5e1a5"
+    },
+    "stats": {
+     "hp": 1.0,
+     "attack": 1.0,
+     "speed": 0
+    },
+    "special": "shippuu_fuudan"
+   },
+   {
+    "id": "shippuu_senpuu",
+    "name": "旋風",
+    "tier": "alt",
+    "weapon": "風の刃",
+    "look": {
+     "color": "#66bb6a",
+     "accent": "#f1f8e9"
+    },
+    "stats": {
+     "hp": 0.85,
+     "attack": 0.9,
+     "speed": 1.0
+    },
+    "special": "shippuu_senpuujin",
+    "finisherBonus": {
+     "text": "風の刃をまとって当たる範囲が広くなる",
+     "fx": "windBlade"
+    }
+   },
+   {
+    "id": "shippuu_tenkuu",
+    "name": "天空",
+    "tier": "alt",
+    "weapon": "翼のマント",
+    "look": {
+     "color": "#2e7d32",
+     "accent": "#ffffff"
+    },
+    "stats": {
+     "hp": 1.0,
+     "attack": 0.9,
+     "speed": 0,
+     "jump": 1.5
+    },
+    "special": "shippuu_kyuujoushou",
+    "finisherBonus": {
+     "text": "空中から出すと威力が上がる",
+     "fx": "airBoost"
+    }
+   },
+   {
+    "id": "shippuu_washiyoku",
+    "name": "鷲翼",
+    "tier": "enhanced",
+    "weapon": "大鷲の翼と風の弓",
+    "look": {
+     "color": "#1b5e20",
+     "accent": "#ffeb3b",
+     "armor": true,
+     "wings": true
+    },
+    "stats": {
+     "hp": 1.0,
+     "attack": 1.1,
+     "speed": 0.3
+    },
+    "special": "shippuu_washi_no_me",
+    "finisherChange": {
+     "shippuu_oowashi_tenshou_kyaku": "shippuu_washiyoku_tenshou_rekkyaku",
+     "shippuu_reppuu_no_ya": "shippuu_bouhuu_no_ya",
+     "shippuu_tenran": "shippuu_tenran_sou_tatsumaki"
+    }
+   },
+   {
+    "id": "shippuu_kiwami",
+    "name": "疾風極",
+    "tier": "ultimate",
+    "weapon": "召喚獣の力",
+    "look": {
+     "color": "#00e676",
+     "accent": "#ffffff",
+     "armor": true,
+     "wings": true
+    },
+    "stats": {
+     "hp": 1.0,
+     "attack": 1.25,
+     "speed": 0.5
+    },
+    "special": "shippuu_kiwami_suiran",
+    "finisherChange": {
+     "shippuu_oowashi_tenshou_kyaku": "shippuu_kiwami_tenshou_shinkyaku",
+     "shippuu_reppuu_no_ya": "shippuu_kiwami_kamikaze_no_ya",
+     "shippuu_tenran": "shippuu_kiwami_daitenran"
+    },
+    "duration": 90,
+    "trait": "flight",
+    "source": "super_item"
+   }
+  ],
+  "no": 4
+ },
+ {
+  "id": "tekki",
+  "name": "鉄騎",
+  "reading": "テッキ",
+  "beast": "機甲カブト",
+  "color": "#78909c",
+  "accent": "#69f0ae",
+  "stats": {
+   "hp": 1.05,
+   "attack": 1.0,
+   "speed": -0.3
+  },
+  "skills": [
+   "tekki_sokusha",
+   "tekki_turret",
+   "tekki_mine",
+   "tekki_grenade",
+   "tekki_soukou",
+   "tekki_jet",
+   "tekki_radar",
+   "tekki_shuuri"
+  ],
+  "finishers": [
+   "tekki_jet_stream",
+   "tekki_kouchuhou",
+   "tekki_bakugeki"
+  ],
+  "defaultSkills": [
+   "tekki_sokusha",
+   "tekki_turret",
+   "tekki_grenade"
+  ],
+  "defaultFinisher": "tekki_jet_stream",
+  "forms": [
+   {
+    "id": "tekki_base",
+    "name": "鉄騎",
+    "tier": "base",
+    "weapon": "腕の銃",
+    "look": {
+     "color": "#78909c",
+     "accent": "#69f0ae"
+    },
+    "stats": {
+     "hp": 1.0,
+     "attack": 1.0,
+     "speed": 0
+    },
+    "special": "tekki_tackle"
+   },
+   {
+    "id": "tekki_hougeki",
+    "name": "砲撃",
+    "tier": "alt",
+    "weapon": "肩の大砲",
+    "look": {
+     "color": "#546e7a",
+     "accent": "#ff8f00"
+    },
+    "stats": {
+     "hp": 1.15,
+     "attack": 1.15,
+     "speed": -1.0
+    },
+    "special": "tekki_ryudanhou",
+    "finisherBonus": {
+     "text": "最後に大砲の一発",
+     "fx": "cannon"
+    }
+   },
+   {
+    "id": "tekki_kouhei",
+    "name": "工兵",
+    "tier": "alt",
+    "weapon": "工具",
+    "look": {
+     "color": "#8d6e63",
+     "accent": "#ffee58"
+    },
+    "stats": {
+     "hp": 0.9,
+     "attack": 0.9,
+     "speed": 0.5
+    },
+    "special": "tekki_drone",
+    "finisherBonus": {
+     "text": "使った場所に地雷が残る",
+     "fx": "mines"
+    }
+   },
+   {
+    "id": "tekki_juusoukou",
+    "name": "重装甲",
+    "tier": "enhanced",
+    "weapon": "ガトリング",
+    "look": {
+     "color": "#455a64",
+     "accent": "#00e676",
+     "armor": true
+    },
+    "stats": {
+     "hp": 1.15,
+     "attack": 1.1,
+     "speed": -0.8
+    },
+    "special": "tekki_gatling",
+    "finisherChange": {
+     "tekki_jet_stream": "tekki_mega_strike",
+     "tekki_kouchuhou": "tekki_kouchuhou_max",
+     "tekki_bakugeki": "tekki_juutan"
+    }
+   },
+   {
+    "id": "tekki_kiwami",
+    "name": "鉄騎極",
+    "tier": "ultimate",
+    "weapon": "召喚獣の力",
+    "look": {
+     "color": "#cfd8dc",
+     "accent": "#00e676",
+     "armor": true
+    },
+    "stats": {
+     "hp": 1.0,
+     "attack": 1.25,
+     "speed": 0.5
+    },
+    "special": "tekki_kiwami_zenhoumon",
+    "finisherChange": {
+     "tekki_jet_stream": "tekki_kiwami_giga_strike",
+     "tekki_kouchuhou": "tekki_kiwami_kouchuu_shinhou",
+     "tekki_bakugeki": "tekki_kiwami_shuuen_bakugeki"
+    },
+    "duration": 90,
+    "trait": "autoFire",
+    "source": "super_item"
+   }
+  ],
+  "no": 5
+ },
+ {
+  "id": "oboro",
+  "name": "朧",
+  "reading": "オボロ",
+  "beast": "黒狐",
+  "color": "#4a148c",
+  "accent": "#ce93d8",
+  "stats": {
+   "hp": 0.9,
+   "attack": 1.05,
+   "speed": 0.3
+  },
+  "battle": "隠密・背後からの奇襲",
+  "skills": [
+   "oboro_shuriken",
+   "oboro_kakuremi",
+   "oboro_bunshin",
+   "oboro_haigo_dori",
+   "oboro_kage_nui",
+   "oboro_kemuridama",
+   "oboro_kitsunebi",
+   "oboro_yamiuchi"
+  ],
+  "finishers": [
+   "oboro_oboro_gen_ei_kyaku",
+   "oboro_kyuubi_kitsunebi",
+   "oboro_genya"
+  ],
+  "defaultSkills": [
+   "oboro_shuriken",
+   "oboro_kakuremi",
+   "oboro_bunshin"
+  ],
+  "defaultFinisher": "oboro_oboro_gen_ei_kyaku",
+  "forms": [
+   {
+    "id": "oboro_base",
+    "name": "朧",
+    "tier": "base",
+    "weapon": "影の刀",
+    "look": {
+     "color": "#4a148c",
+     "accent": "#ce93d8"
+    },
+    "stats": {
+     "hp": 1.0,
+     "attack": 1.0,
+     "speed": 0
+    },
+    "special": "oboro_kagebashiri"
+   },
+   {
+    "id": "oboro_gen_ei",
+    "name": "幻影",
+    "tier": "alt",
+    "weapon": "羽衣",
+    "look": {
+     "color": "#7e57c2",
+     "accent": "#ede7f6"
+    },
+    "stats": {
+     "hp": 0.9,
+     "attack": 0.85,
+     "speed": 0.5
+    },
+    "special": "oboro_gen_ei_ranbu",
+    "finisherBonus": {
+     "text": "分身が同じ技をまねて追撃する",
+     "fx": "cloneEcho"
+    }
+   },
+   {
+    "id": "oboro_yamiba",
+    "name": "闇刃",
+    "tier": "alt",
+    "weapon": "短刀2本",
+    "look": {
+     "color": "#311b92",
+     "accent": "#ff4081"
+    },
+    "stats": {
+     "hp": 0.8,
+     "attack": 1.25,
+     "speed": 0.3
+    },
+    "special": "oboro_ansatsu_no_kamae",
+    "finisherBonus": {
+     "text": "背後から当てると威力が大きく上がる",
+     "fx": "backstab"
+    }
+   },
+   {
+    "id": "oboro_kyuubi",
+    "name": "九尾",
+    "tier": "enhanced",
+    "weapon": "尻尾型のマフラー",
+    "look": {
+     "color": "#1a0033",
+     "accent": "#e040fb",
+     "armor": true
+    },
+    "stats": {
+     "hp": 1.0,
+     "attack": 1.1,
+     "speed": 0.2
+    },
+    "special": "oboro_kyuubi_shibari",
+    "finisherChange": {
+     "oboro_oboro_gen_ei_kyaku": "oboro_kyuubi_gen_ei_kyaku",
+     "oboro_kyuubi_kitsunebi": "oboro_kyuubi_ookitsunebi",
+     "oboro_genya": "oboro_genya_hyakkikou"
+    }
+   },
+   {
+    "id": "oboro_kiwami",
+    "name": "朧極",
+    "tier": "ultimate",
+    "weapon": "召喚獣の力",
+    "look": {
+     "color": "#12005e",
+     "accent": "#fff59d",
+     "armor": true,
+     "tails": 9
+    },
+    "stats": {
+     "hp": 1.0,
+     "attack": 1.25,
+     "speed": 0.5
+    },
+    "special": "oboro_kiwami_tsukigakure",
+    "finisherChange": {
+     "oboro_oboro_gen_ei_kyaku": "oboro_kiwami_tsukikage_kyaku",
+     "oboro_kyuubi_kitsunebi": "oboro_kiwami_hyakko_bi",
+     "oboro_genya": "oboro_kiwami_tokoyo"
+    },
+    "duration": 90,
+    "trait": "stealthLong",
+    "source": "super_item"
+   }
+  ],
+  "no": 6
+ },
+ {
+  "id": "soumei",
+  "name": "奏鳴",
+  "reading": "ソウメイ",
+  "beast": "歌う鯨",
+  "color": "#283593",
+  "accent": "#80deea",
+  "stats": {
+   "hp": 1.0,
+   "attack": 0.95,
+   "speed": 0
+  },
+  "battle": "範囲攻撃・味方の強化",
+  "skills": [
+   "soumei_shougeki_onpa",
+   "soumei_ouenka",
+   "soumei_kobu",
+   "soumei_fukyouwaon",
+   "soumei_oto_no_kabe",
+   "soumei_hankyou_teii",
+   "soumei_kujira_no_komoriuta",
+   "soumei_sound_jump"
+  ],
+  "finishers": [
+   "soumei_kyoumei_kyaku",
+   "soumei_daigei_no_houkou",
+   "soumei_daigassou"
+  ],
+  "defaultSkills": [
+   "soumei_shougeki_onpa",
+   "soumei_ouenka",
+   "soumei_kobu"
+  ],
+  "defaultFinisher": "soumei_kyoumei_kyaku",
+  "forms": [
+   {
+    "id": "soumei_base",
+    "name": "奏鳴",
+    "tier": "base",
+    "weapon": "音叉の杖",
+    "look": {
+     "color": "#283593",
+     "accent": "#80deea"
+    },
+    "stats": {
+     "hp": 1.0,
+     "attack": 1.0,
+     "speed": 0
+    },
+    "special": "soumei_ondan"
+   },
+   {
+    "id": "soumei_ritsudou",
+    "name": "律動",
+    "tier": "alt",
+    "weapon": "背中の太鼓",
+    "look": {
+     "color": "#42a5f5",
+     "accent": "#fff59d"
+    },
+    "stats": {
+     "hp": 1.0,
+     "attack": 0.85,
+     "speed": 0.5
+    },
+    "special": "soumei_iyashi_no_senritsu",
+    "finisherBonus": {
+     "text": "使うと近くの味方が回復する",
+     "fx": "healAlly"
+    }
+   },
+   {
+    "id": "soumei_gouon",
+    "name": "轟音",
+    "tier": "alt",
+    "weapon": "腕のスピーカー",
+    "look": {
+     "color": "#1a237e",
+     "accent": "#ff4081"
+    },
+    "stats": {
+     "hp": 1.15,
+     "attack": 1.15,
+     "speed": -1.0
+    },
+    "special": "soumei_bakuon_punch",
+    "finisherBonus": {
+     "text": "当たった相手を大きく吹き飛ばす",
+     "fx": "bigKnock"
+    }
+   },
+   {
+    "id": "soumei_geimei",
+    "name": "鯨鳴",
+    "tier": "enhanced",
+    "weapon": "大型スピーカーユニット",
+    "look": {
+     "color": "#0d47a1",
+     "accent": "#18ffff",
+     "armor": true
+    },
+    "stats": {
+     "hp": 1.05,
+     "attack": 1.1,
+     "speed": -0.2
+    },
+    "special": "soumei_daionkyou",
+    "finisherChange": {
+     "soumei_kyoumei_kyaku": "soumei_geimei_daikyoumei_kyaku",
+     "soumei_daigei_no_houkou": "soumei_sougei_no_houkou",
+     "soumei_daigassou": "soumei_daikoukyoukyoku"
+    }
+   },
+   {
+    "id": "soumei_kiwami",
+    "name": "奏鳴極",
+    "tier": "ultimate",
+    "weapon": "召喚獣の力",
+    "look": {
+     "color": "#b388ff",
+     "accent": "#a7ffeb",
+     "armor": true
+    },
+    "stats": {
+     "hp": 1.0,
+     "attack": 1.25,
+     "speed": 0.5
+    },
+    "special": "soumei_kiwami_aurora",
+    "finisherChange": {
+     "soumei_kyoumei_kyaku": "soumei_kiwami_tenkyou_kyaku",
+     "soumei_daigei_no_houkou": "soumei_kiwami_geishin_no_houkou",
+     "soumei_daigassou": "soumei_kiwami_tenjou_koukyoukyoku"
+    },
+    "duration": 90,
+    "trait": "regen",
+    "source": "super_item"
+   }
+  ],
+  "no": 7
+ },
+ {
+  "id": "gouga",
+  "name": "轟牙",
+  "reading": "ゴウガ",
+  "beast": "獅子",
+  "color": "#8d6e63",
+  "accent": "#ffca28",
+  "stats": {
+   "hp": 1.1,
+   "attack": 1.05,
+   "speed": -0.3
+  },
+  "battle": "力押し。HPが高い",
+  "skills": [
+   "gouga_juusou",
+   "gouga_taiatari",
+   "gouga_otakebi",
+   "gouga_jiwari",
+   "gouga_nagetobashi",
+   "gouga_hagane_no_kegawa",
+   "gouga_kuraitsuki",
+   "gouga_yasei_no_kan"
+  ],
+  "finishers": [
+   "gouga_hyakujuu_ougeki",
+   "gouga_shishi_funjin_kyaku",
+   "gouga_daichi_houkou"
+  ],
+  "defaultSkills": [
+   "gouga_juusou",
+   "gouga_taiatari",
+   "gouga_otakebi"
+  ],
+  "defaultFinisher": "gouga_shishi_funjin_kyaku",
+  "forms": [
+   {
+    "id": "gouga_base",
+    "name": "轟牙",
+    "tier": "base",
+    "weapon": "獅子の爪",
+    "look": {
+     "color": "#8d6e63",
+     "accent": "#ffca28"
+    },
+    "stats": {
+     "hp": 1.0,
+     "attack": 1.0,
+     "speed": 0
+    },
+    "special": "gouga_kemono_no_tosshin"
+   },
+   {
+    "id": "gouga_kyoujuu",
+    "name": "狂獣",
+    "tier": "alt",
+    "weapon": "長い爪",
+    "look": {
+     "color": "#c62828",
+     "accent": "#ffab00"
+    },
+    "stats": {
+     "hp": 0.85,
+     "attack": 1.25,
+     "speed": 0.5
+    },
+    "special": "gouga_kyouransou",
+    "finisherBonus": {
+     "text": "HPが少ないほど威力が上がる",
+     "fx": "lowHpBoost"
+    }
+   },
+   {
+    "id": "gouga_shugojuu",
+    "name": "守護獣",
+    "tier": "alt",
+    "weapon": "岩の盾",
+    "look": {
+     "color": "#6d4c41",
+     "accent": "#bcaaa4"
+    },
+    "stats": {
+     "hp": 1.3,
+     "attack": 0.9,
+     "speed": -1.0
+    },
+    "special": "gouga_niou_dachi",
+    "finisherBonus": {
+     "text": "使っている間は自分が受けるダメージが減る",
+     "fx": "guard"
+    }
+   },
+   {
+    "id": "gouga_shishiou",
+    "name": "獅子王",
+    "tier": "enhanced",
+    "weapon": "たてがみとクロー",
+    "look": {
+     "color": "#5d4037",
+     "accent": "#ffd600",
+     "armor": true,
+     "mane": true
+    },
+    "stats": {
+     "hp": 1.15,
+     "attack": 1.1,
+     "speed": -0.3
+    },
+    "special": "gouga_shishiou_ranbu",
+    "finisherChange": {
+     "gouga_hyakujuu_ougeki": "gouga_shishiou_haougeki",
+     "gouga_shishi_funjin_kyaku": "gouga_shishiou_funjin_kyaku",
+     "gouga_daichi_houkou": "gouga_ouja_no_houkou"
+    }
+   },
+   {
+    "id": "gouga_kiwami",
+    "name": "轟牙極",
+    "tier": "ultimate",
+    "weapon": "召喚獣の力",
+    "look": {
+     "color": "#fff8e1",
+     "accent": "#ffab00",
+     "armor": true,
+     "mane": true
+    },
+    "stats": {
+     "hp": 1.0,
+     "attack": 1.25,
+     "speed": 0.5
+    },
+    "special": "gouga_kiwami_hyakujuu_no_ou",
+    "finisherChange": {
+     "gouga_hyakujuu_ougeki": "gouga_kiwami_haougeki",
+     "gouga_shishi_funjin_kyaku": "gouga_kiwami_tenjishi_kyaku",
+     "gouga_daichi_houkou": "gouga_kiwami_hyakujuu_houkou"
+    },
+    "duration": 90,
+    "trait": "superArmor",
+    "source": "super_item"
+   }
+  ],
+  "no": 8
+ },
+ {
+  "id": "seiun",
+  "name": "星雲",
+  "reading": "セイウン",
+  "beast": "流星の天馬",
+  "color": "#1a237e",
+  "accent": "#e0e0e0",
+  "stats": {
+   "hp": 0.95,
+   "attack": 1.0,
+   "speed": 0
+  },
+  "battle": "遠距離の大技",
+  "skills": [
+   "seiun_seidan",
+   "seiun_charge_shot",
+   "seiun_ryuusei_dive",
+   "seiun_seiza_musubi",
+   "seiun_mabayui_hikari",
+   "seiun_inryoku",
+   "seiun_tenma_no_tsubasa",
+   "seiun_hoshikuzu_no_tate"
+  ],
+  "finishers": [
+   "seiun_seishou_kyaku",
+   "seiun_seiunhou",
+   "seiun_furisosogu_hoshiboshi"
+  ],
+  "defaultSkills": [
+   "seiun_seidan",
+   "seiun_charge_shot",
+   "seiun_ryuusei_dive"
+  ],
+  "defaultFinisher": "seiun_seishou_kyaku",
+  "forms": [
+   {
+    "id": "seiun_base",
+    "name": "星雲",
+    "tier": "base",
+    "weapon": "星の杖",
+    "look": {
+     "color": "#1a237e",
+     "accent": "#e0e0e0"
+    },
+    "stats": {
+     "hp": 1.0,
+     "attack": 1.0,
+     "speed": 0
+    },
+    "special": "seiun_hoshikuzu_maki"
+   },
+   {
+    "id": "seiun_ryuusei",
+    "name": "流星",
+    "tier": "alt",
+    "weapon": "尾を引く鎧",
+    "look": {
+     "color": "#3949ab",
+     "accent": "#fff176"
+    },
+    "stats": {
+     "hp": 0.85,
+     "attack": 0.9,
+     "speed": 1.0
+    },
+    "special": "seiun_ryuusei_ren_tosshin",
+    "finisherBonus": {
+     "text": "出す前に少し前へ突進して距離を詰める",
+     "fx": "preDash"
+    }
+   },
+   {
+    "id": "seiun_seiza",
+    "name": "星座",
+    "tier": "alt",
+    "weapon": "星図のマント",
+    "look": {
+     "color": "#0d1b5e",
+     "accent": "#82b1ff"
+    },
+    "stats": {
+     "hp": 1.05,
+     "attack": 1.0,
+     "speed": -1.0
+    },
+    "special": "seiun_seiza_secchi",
+    "finisherBonus": {
+     "text": "使った場所に星が残り、光の線でつながってダメージ",
+     "fx": "leaveStars"
+    }
+   },
+   {
+    "id": "seiun_tenma",
+    "name": "天馬",
+    "tier": "enhanced",
+    "weapon": "翼と光のボウガン",
+    "look": {
+     "color": "#e8eaf6",
+     "accent": "#40c4ff",
+     "armor": true,
+     "wings": true
+    },
+    "stats": {
+     "hp": 1.0,
+     "attack": 1.1,
+     "speed": 0.2
+    },
+    "special": "seiun_tenma_rensha",
+    "finisherChange": {
+     "seiun_seishou_kyaku": "seiun_tenma_seishou_kyaku",
+     "seiun_seiunhou": "seiun_dai_seiunhou",
+     "seiun_furisosogu_hoshiboshi": "seiun_ginga_no_ame"
+    }
+   },
+   {
+    "id": "seiun_kiwami",
+    "name": "星雲極",
+    "tier": "ultimate",
+    "weapon": "召喚獣の力",
+    "look": {
+     "color": "#311b92",
+     "accent": "#ffffff",
+     "armor": true,
+     "wings": true
+    },
+    "stats": {
+     "hp": 1.0,
+     "attack": 1.25,
+     "speed": 0.5
+    },
+    "special": "seiun_kiwami_ginga_no_tsubasa",
+    "finisherChange": {
+     "seiun_seishou_kyaku": "seiun_kiwami_choushinsei_kyaku",
+     "seiun_seiunhou": "seiun_kiwami_gingahou",
+     "seiun_furisosogu_hoshiboshi": "seiun_kiwami_hoshi_no_shuuen"
+    },
+    "duration": 90,
+    "trait": "maxRange",
+    "source": "super_item"
+   }
+  ],
+  "no": 9
+ },
+ {
+  "id": "kokumei",
+  "name": "刻冥",
+  "reading": "コクメイ",
+  "beast": "環の大蛇",
+  "color": "#212121",
+  "accent": "#ffd54f",
+  "stats": {
+   "hp": 0.95,
+   "attack": 1.0,
+   "speed": 0.1,
+   "cooldown": 0.9
+  },
+  "battle": "一瞬の加速・減速。上級者向け",
+  "skills": [
+   "kokumei_toki_no_yaiba",
+   "kokumei_tokei_no_hari",
+   "kokumei_toki_no_hebi",
+   "kokumei_kasoku",
+   "kokumei_gensoku_no_wa",
+   "kokumei_ichiji_teishi",
+   "kokumei_makimodoshi",
+   "kokumei_zanzou"
+  ],
+  "finishers": [
+   "kokumei_kokumei_musou_geri",
+   "kokumei_eigou_no_wa",
+   "kokumei_toki_no_owari"
+  ],
+  "defaultSkills": [
+   "kokumei_toki_no_yaiba",
+   "kokumei_tokei_no_hari",
+   "kokumei_toki_no_hebi"
+  ],
+  "defaultFinisher": "kokumei_kokumei_musou_geri",
+  "forms": [
+   {
+    "id": "kokumei_base",
+    "name": "刻冥",
+    "tier": "base",
+    "weapon": "時計の短剣",
+    "look": {
+     "color": "#212121",
+     "accent": "#ffd54f"
+    },
+    "stats": {
+     "hp": 1.0,
+     "attack": 1.0,
+     "speed": 0
+    },
+    "special": "kokumei_byoushin_nage"
+   },
+   {
+    "id": "kokumei_kasoku_form",
+    "name": "加速",
+    "tier": "alt",
+    "weapon": "針の飾り",
+    "look": {
+     "color": "#424242",
+     "accent": "#ffee58"
+    },
+    "stats": {
+     "hp": 0.85,
+     "attack": 0.9,
+     "speed": 1.0
+    },
+    "special": "kokumei_choukasoku",
+    "finisherBonus": {
+     "text": "使った後に少しの間自分が速くなる",
+     "fx": "hasteAfter"
+    }
+   },
+   {
+    "id": "kokumei_teitai",
+    "name": "停滞",
+    "tier": "alt",
+    "weapon": "砂時計",
+    "look": {
+     "color": "#3e2723",
+     "accent": "#ffe082"
+    },
+    "stats": {
+     "hp": 1.1,
+     "attack": 1.0,
+     "speed": -1.0
+    },
+    "special": "kokumei_sunadokei_no_ori",
+    "finisherBonus": {
+     "text": "当たった相手が少しの間遅くなる",
+     "fx": "slowOnHit"
+    }
+   },
+   {
+    "id": "kokumei_orochi",
+    "name": "大蛇",
+    "tier": "enhanced",
+    "weapon": "時計の針型の剣",
+    "look": {
+     "color": "#1b1b1b",
+     "accent": "#ffc400",
+     "armor": true
+    },
+    "stats": {
+     "hp": 1.0,
+     "attack": 1.1,
+     "speed": 0,
+     "cooldown": 0.85
+    },
+    "special": "kokumei_harituki_kizamigiri",
+    "finisherChange": {
+     "kokumei_kokumei_musou_geri": "kokumei_orochi_musou_geri",
+     "kokumei_eigou_no_wa": "kokumei_eigou_no_ookan",
+     "kokumei_toki_no_owari": "kokumei_toki_no_hate"
+    }
+   },
+   {
+    "id": "kokumei_kiwami",
+    "name": "刻冥極",
+    "tier": "ultimate",
+    "weapon": "召喚獣の力",
+    "look": {
+     "color": "#000000",
+     "accent": "#ffd600",
+     "armor": true,
+     "halo": true
+    },
+    "stats": {
+     "hp": 1.0,
+     "attack": 1.25,
+     "speed": 0.5
+    },
+    "special": "kokumei_kiwami_toki_no_shihai",
+    "finisherChange": {
+     "kokumei_kokumei_musou_geri": "kokumei_kiwami_eigou_musou_geri",
+     "kokumei_eigou_no_wa": "kokumei_kiwami_mugen_no_wa",
+     "kokumei_toki_no_owari": "kokumei_kiwami_shuuen_no_koku"
+    },
+    "duration": 90,
+    "trait": "cooldownHalf",
+    "source": "super_item"
+   }
+  ],
+  "no": 10
+ }
 ]

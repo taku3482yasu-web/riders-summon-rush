@@ -1,4 +1,289 @@
 [
-  { "id": "gaton", "name": "ゲートン", "hp": 40, "speed": 3.6, "damage": 6, "attackInterval": 1.4, "range": 1.6, "sight": 14, "color": "#7b1fa2", "scale": 0.75, "evolveValue": 15, "drop": 0.25 },
-  { "id": "gate_knight", "name": "ゲートナイト", "hp": 220, "speed": 3.0, "damage": 16, "attackInterval": 1.8, "range": 2.4, "sight": 10, "leash": 12, "color": "#311b92", "scale": 1.35, "evolveValue": 40, "drop": 1.0 }
+ {
+  "id": "gaton",
+  "name": "ゲートン",
+  "hp": 40,
+  "speed": 3.6,
+  "damage": 6,
+  "attackInterval": 1.4,
+  "range": 1.6,
+  "sight": 14,
+  "color": "#7b1fa2",
+  "scale": 0.75,
+  "evolveValue": 15,
+  "drop": 0.25,
+  "kind": "mob",
+  "attacksCitizens": true
+ },
+ {
+  "id": "gate_knight",
+  "name": "ゲートナイト",
+  "hp": 220,
+  "speed": 3.0,
+  "damage": 16,
+  "attackInterval": 1.8,
+  "range": 2.4,
+  "sight": 10,
+  "leash": 12,
+  "color": "#311b92",
+  "scale": 1.35,
+  "evolveValue": 40,
+  "drop": 1.0,
+  "kind": "mob"
+ },
+ {
+  "id": "megalo_golem",
+  "kind": "boss",
+  "name": "メガロゴーレム",
+  "stage": "city",
+  "hp": 3000,
+  "hpPerPlayer": 250,
+  "scale": 6.0,
+  "speed": 2.2,
+  "color": "#795548",
+  "accent": "#ff6d00",
+  "radius": 3.5,
+  "height": 12,
+  "appear": {
+   "area": "office",
+   "fx": "breakBuildings"
+  },
+  "weakPoint": {
+   "part": "backCore",
+   "mult": 2.0,
+   "height": 9,
+   "note": "背中のコア。屋上から飛び移ると届きやすい。怒り状態で光る"
+  },
+  "rageAt": 0.5,
+  "attacks": [
+   {
+    "id": "fist_slam",
+    "name": "拳の振り下ろし",
+    "shape": "area",
+    "ahead": 5,
+    "radius": 4.5,
+    "damage": 40,
+    "delay": 0.9,
+    "cooldown": 4,
+    "breaksBuildings": true
+   },
+   {
+    "id": "stomp",
+    "name": "踏みつけ",
+    "shape": "area",
+    "radius": 6,
+    "damage": 25,
+    "delay": 0.6,
+    "cooldown": 6,
+    "knockup": 0.6
+   },
+   {
+    "id": "building_throw",
+    "name": "ビル投げ",
+    "shape": "projectile",
+    "speed": 18,
+    "range": 45,
+    "gravity": true,
+    "explode": 6,
+    "damage": 50,
+    "cooldown": 7,
+    "rageOnly": true
+   }
+  ],
+  "drops": [
+   "super_item"
+  ]
+ },
+ {
+  "id": "gankutsuou",
+  "kind": "boss",
+  "name": "ガンクツオウ",
+  "stage": "quarry",
+  "hp": 3000,
+  "hpPerPlayer": 250,
+  "scale": 4.5,
+  "speed": 7.0,
+  "color": "#5d4037",
+  "accent": "#ffab40",
+  "radius": 3.0,
+  "height": 6,
+  "appear": {
+   "area": "pit",
+   "fx": "groundCrack"
+  },
+  "weakPoint": {
+   "part": "emerged",
+   "mult": 1.5,
+   "window": 2.0,
+   "note": "地面から飛び出した直後の2秒。落石を当てるとひるむ"
+  },
+  "rageAt": 0.5,
+  "attacks": [
+   {
+    "id": "burrow_strike",
+    "name": "地中からの突き上げ",
+    "shape": "burrow",
+    "telegraph": 1.2,
+    "radius": 4,
+    "damage": 45,
+    "knockup": 0.8,
+    "cooldown": 5,
+    "underground": 3
+   },
+   {
+    "id": "claw_swipe",
+    "name": "爪のなぎ払い",
+    "shape": "arc",
+    "range": 5,
+    "angle": 140,
+    "damage": 30,
+    "cooldown": 3
+   },
+   {
+    "id": "rock_rain",
+    "name": "岩の噴き上げ",
+    "shape": "multiArea",
+    "count": 8,
+    "spreadRadius": 14,
+    "radius": 3,
+    "damage": 30,
+    "delay": 1.2,
+    "cooldown": 9,
+    "rageOnly": true
+   }
+  ],
+  "drops": [
+   "super_item"
+  ]
+ },
+ {
+  "id": "kodai_orochi",
+  "kind": "boss",
+  "name": "コダイオロチ",
+  "stage": "forest",
+  "hp": 1200,
+  "hpPerPlayer": 100,
+  "scale": 5.0,
+  "speed": 1.5,
+  "color": "#33691e",
+  "accent": "#ffd600",
+  "radius": 4.0,
+  "height": 8,
+  "appear": {
+   "area": "ruins",
+   "fx": "sealBreak"
+  },
+  "heads": [
+   {
+    "id": "fire_head",
+    "name": "炎の頭",
+    "hp": 600,
+    "hpPerPlayer": 50,
+    "attack": {
+     "shape": "arc",
+     "range": 12,
+     "angle": 40,
+     "damage": 30,
+     "burn": 3,
+     "cooldown": 4
+    }
+   },
+   {
+    "id": "poison_head",
+    "name": "毒の頭",
+    "hp": 600,
+    "hpPerPlayer": 50,
+    "attack": {
+     "shape": "projectile",
+     "speed": 20,
+     "range": 26,
+     "gravity": true,
+     "explode": 3,
+     "damage": 20,
+     "leaveZone": {
+      "dps": 6,
+      "slow": 0.3,
+      "life": 6
+     },
+     "cooldown": 5
+    }
+   },
+   {
+    "id": "bite_head",
+    "name": "噛みつく頭",
+    "hp": 600,
+    "hpPerPlayer": 50,
+    "attack": {
+     "shape": "dash",
+     "distance": 8,
+     "damage": 45,
+     "cooldown": 4
+    }
+   }
+  ],
+  "bodyVulnerableTime": 8,
+  "headRegrowOnce": true,
+  "rageAt": 0.5,
+  "attacks": [
+   {
+    "id": "tail_sweep",
+    "name": "尾のなぎ払い",
+    "shape": "area",
+    "radius": 9,
+    "damage": 35,
+    "knock": 8,
+    "delay": 0.8,
+    "cooldown": 6,
+    "rageOnly": true
+   }
+  ],
+  "sealDevice": {
+   "stopTime": 4
+  },
+  "note": "頭を全部倒すと本体が無防備（8秒）。本体のHPは頭が倒れている間だけ減る",
+  "drops": [
+   "super_item"
+  ]
+ },
+ {
+  "id": "gate_chimera",
+  "kind": "boss",
+  "name": "合体ボス（名前は仮）",
+  "stage": null,
+  "mode": "bossRush",
+  "hp": 4500,
+  "scale": 6.0,
+  "speed": 2.5,
+  "color": "#4a148c",
+  "accent": "#ff1744",
+  "radius": 4.0,
+  "height": 10,
+  "rageAt": 0.5,
+  "attacks": [
+   {
+    "id": "fist_slam",
+    "from": "megalo_golem"
+   },
+   {
+    "id": "burrow_strike",
+    "from": "gankutsuou"
+   },
+   {
+    "id": "fire_breath",
+    "from": "kodai_orochi",
+    "shape": "arc",
+    "range": 12,
+    "angle": 40,
+    "damage": 30,
+    "burn": 3,
+    "cooldown": 4
+   },
+   {
+    "id": "tail_sweep",
+    "from": "kodai_orochi"
+   }
+  ],
+  "note": "ボスラッシュの最後だけに出る。3体の技を使う",
+  "drops": []
+ }
 ]
