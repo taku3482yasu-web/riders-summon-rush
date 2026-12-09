@@ -271,5 +271,22 @@
    "cooldownMult": 0.5
   }
  },
- "maxPlayers": 12
+ "maxPlayers": 12,
+ "botPace": {
+  "prepTime": 90,
+  "sightEarly": 0,
+  "sight": 10,
+  "sightLate": 22,
+  "rampTime": 600,
+  "retreatHealth": 0.35,
+  "retreatHealthKaijin": 0.25,
+  "calmTime": 8,
+  "chaseLimit": 8,
+  "chaseCooldown": 20,
+  "engageEarly": 0.1,
+  "engageLate": 0.5,
+  "ignoreTime": 25,
+  "afterKillCalm": 20,
+  "note": "NPCの戦うペース。prepTime 秒までは sightEarly の距離の相手としか戦わない。そのあと rampTime 秒かけて見える距離が sight → sightLate に広がる。HPが retreatHealth を切ると逃げて calmTime 秒は戦わない。同じ相手を chaseLimit 秒追っても倒せなければ chaseCooldown 秒あきらめる。見つけた相手と戦うかは1回だけ決める：確率は engageEarly から rampTime 秒かけて engageLate へ。戦わないと決めた相手は ignoreTime 秒見のがす。相手を倒したら afterKillCalm 秒はアイテム集めにもどる"
+ }
 }

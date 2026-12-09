@@ -21,8 +21,26 @@ export function createBot(W, f) {
   const b = {
     think: Math.random() * cfg.reaction, target: null, goal: null,
     stuckT: 0, lastX: f.pos.x, lastZ: f.pos.z, detour: 0, detourA: 0,
-    strafe: Math.random() < 0.5 ? 1 : -1, strafeT: 0, wander: null, wantSkill: -1, wantSpecial: false, wantFinisher: false
+    strafe: Math.random() < 0.5 ? 1 : -1, strafeT: 0, wander: null, wantSkill: -1, wantSpecial: false, wantFinisher: false,
+    calmUntil: 0, chaseTarget: null, chaseT: 0, giveUp: new Map() // 逃げたあと休む時間・同じ相手を追っている時間・あきらめた相手
   };
+  const pace = W.balance.botPace ?? {};
+  // 戦う相手を探す距離：最初は狭く、時間がたつと広がる（試合が早く終わりすぎないように）
+  function sightNow() {
+    const prep = pace.prepTime ?? 30;
+    if (W.elapsed < prep) return pace.sightEarly ?? 9;
+    const k = Math.min(1, (W.elapsed - prep) / (pace.rampTime ?? 1));
+    return (pace.sight ?? 18) + ((pace.sightLate ?? 18) - (pace.sight ?? 18)) * k;
+  }
+  // 見つけた相手と戦うか（相手ごとに1回だけ決める。時間がたつほど戦いやすい）
+  function willEngage(o) {
+    if (pace.engageEarly === undefined) return true;
+    const k = Math.min(1, Math.max(0, (W.elapsed - (pace.prepTime ?? 0)) / (pace.rampTime ?? 1)));
+    const p = pace.engageEarly + (pace.engageLate - pace.engageEarly) * k;
+    if (Math.random() < p) return true;
+    b.giveUp.set(o, W.time + (pace.ignoreTime ?? 20));
+    return false;
+  }
   const dist = (a) => Math.hypot(a.pos.x - f.pos.x, a.pos.z - f.pos.z);
   // 建物と煙は視線をさえぎる
   const sees = (a) => !lineBlocked(f.pos.x, f.pos.z, a.pos.x, a.pos.z, W.stage.boxes, f.pos.y + 1.5)
@@ -32,7 +50,12 @@ export function createBot(W, f) {
     let best = null, score = Infinity;
     // 最初の30秒は準備（近くの相手としか戦わない）。攻撃されたらやり返す
     const revenge = f.lastHitBy?.isFighter && W.time - f.lastHitAt < 4 ? f.lastHitBy : null;
-    const sight = W.elapsed < 30 ? 9 : 18;
+    const sight = sightNow();
+    // 逃げたあとは少し休む（すぐそばの相手と、攻撃してきた相手だけ）
+    if (W.time < b.calmUntil) {
+      if (revenge && dist(revenge) < 6) return revenge;
+      return null;
+    }
     // 挑発している相手が近くにいれば、その人をねらう
     for (const o of W.fighters) {
       if (o.alive && o !== f && o.hasBuff?.('taunt') && dist(o) < 14) return o;
@@ -41,11 +64,12 @@ export function createBot(W, f) {
     for (const o of cands) {
       if (!o.alive || o === f) continue;
       if (o.hiddenFrom?.(f)) continue; // 姿を消している・煙の中
+      if ((b.giveUp.get(o) ?? 0) > W.time && o !== revenge) continue; // 追うのをあきらめた相手
       const d = dist(o);
       if (o !== revenge && (d > sight || (d > 8 && !sees(o)))) continue;
       if (o === revenge && d > 30) continue;
       const s = d - (o.mode === 'human' ? 6 : 0);
-      if (s < score) { score = s; best = o; }
+      if (s < score && (o === revenge || o === b.target || willEngage(o))) { score = s; best = o; }
     }
     if (best) return best;
     for (const e of W.enemies) {
@@ -122,7 +146,13 @@ export function createBot(W, f) {
     b.think -= dt;
     if (b.think <= 0) {
       b.think = cfg.reaction * (0.7 + Math.random() * 0.6);
+      if (f.stats.kills > (b.kills ?? 0)) { b.kills = f.stats.kills; b.calmUntil = Math.max(b.calmUntil, W.time + (pace.afterKillCalm ?? 0)); } // 倒したらひと休み
       b.target = chooseTarget();
+      // 同じ相手をずっと追っても倒せないときは、しばらくあきらめる
+      if (b.target?.isFighter && b.target === b.chaseTarget) {
+        b.chaseT += b.think;
+        if (b.chaseT > (pace.chaseLimit ?? 99)) { b.giveUp.set(b.target, W.time + (pace.chaseCooldown ?? 20)); b.target = null; b.chaseT = 0; }
+      } else { b.chaseTarget = b.target; b.chaseT = 0; }
       b.goal = b.target ? null : chooseGoal();
       // 技を使うかどうか
       b.wantSkill = -1; b.wantSpecial = false; b.wantFinisher = false;
@@ -175,7 +205,8 @@ export function createBot(W, f) {
       const ranged = f.weapon()?.kind === 'ranged';
       const want = ranged ? 9 : 1.6 + (t.radius ?? 0.5);
       const weak = f.mode === 'human' && t.isFighter && t.transformed?.() && !f.capsules.some(x => canUseCapsule(f.rider?.id, x));
-      const low = healthRatio() < 0.25 && f.mode !== 'kaijin' && t.isFighter;
+      const low = t.isFighter && healthRatio() < (f.mode === 'kaijin' ? pace.retreatHealthKaijin ?? 0 : pace.retreatHealth ?? 0.25);
+      if (low) b.calmUntil = W.time + (pace.calmTime ?? 0); // 逃げて、しばらく戦わない
       if (weak || low) { mx = -dx; mz = -dz; c.dash = true; c.lockFace = false; }       // 生身で勝てないときは逃げる
       else if (d > want) { mx = dx; mz = dz; c.dash = d > 10; }
       else {
