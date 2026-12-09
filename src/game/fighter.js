@@ -578,8 +578,9 @@ export function createFighter(W, cfg) {
       const slow = f.action?.type === 'support' ? 0.5 : 1;
       const speed = f.speed() * (ctrl.dash && f.action?.type !== 'support' ? balance.dashMultiplier : 1) * slow;
       const nx = moving ? ctrl.moveX / Math.max(1, len) : 0, nz = moving ? ctrl.moveZ / Math.max(1, len) : 0;
-      if (W.time < f.slipUntil) { // 滑る床：動きに慣性
-        const k = Math.min(1, dt * 2.5);
+      const snow = W.weather?.slip && f.onGround; // 雪：足が少し滑る
+      if (W.time < f.slipUntil || snow) { // 滑る床：動きに慣性
+        const k = Math.min(1, dt * (W.time < f.slipUntil ? 2.5 : 1 / W.weather.slip));
         f.slipVel.x += (nx * speed - f.slipVel.x) * k; f.slipVel.z += (nz * speed - f.slipVel.z) * k;
       } else { f.slipVel.x = nx * speed; f.slipVel.z = nz * speed; }
       f.pos.x += f.slipVel.x * dt; f.pos.z += f.slipVel.z * dt;
@@ -642,7 +643,9 @@ export function createFighter(W, cfg) {
         }
       }
       // G：拾う・救助（ライダー） / 長押しで吸収（怪人）
-      if (isRider && ctrl.pickup && !busy) pickupOrRescue();
+      // G：近くに封印装置があれば起動（だれでも）
+      if (ctrl.pickup && !busy && W.gimmicks?.use(f)) { /* 起動した */ }
+      else if (isRider && ctrl.pickup && !busy) pickupOrRescue();
       if (ctrl.useSupport && !busy && f.supports.length) {
         const it = f.supports[f.sIdx];
         f.action = { type: 'support', t: 0, dur: it.useTime ?? 0.5, item: it };

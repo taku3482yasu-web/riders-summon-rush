@@ -69,7 +69,7 @@ const lobby = createLobby(data, {
     try {
       room = await hostRoom({
         net: data.net, profile: profileOf(cfg),
-        settings: { players: cfg.players, difficulty: cfg.difficulty, short: cfg.short },
+        settings: { players: cfg.players, difficulty: cfg.difficulty, short: cfg.short, stageId: cfg.stageId },
         onChange: (r) => { if (screen === 'room') roomUI.render(r, 'p0'); },
         onError: showError
       });
@@ -145,7 +145,7 @@ function startOnlineHost() {
   if (!isHost()) return;
   const humans = room.members.map(m => ({ id: m.id, ...fixProfile(data, m.profile) }));
   const s = room.settings;
-  const config = { mode: 'battle', players: Math.max(s.players, humans.length), difficulty: s.difficulty, short: s.short, humans, name: humans[0].name };
+  const config = { mode: 'battle', players: Math.max(s.players, humans.length), difficulty: s.difficulty, short: s.short, stageId: s.stageId, humans, name: humans[0].name };
   lastConfig = config;
   stopGame();
   room.started = true;
@@ -155,7 +155,7 @@ function startOnlineHost() {
   const roster = match.W.fighters.map(f => ({
     id: f.id, name: f.name, kind: f.kind, riderId: f.rider?.id, kaijinId: f.kaijin?.id, clothes: f.clothes, loadout: f.loadout, human: !!f.human
   }));
-  room.broadcast({ t: 'start', roster, stageId: match.W.stageData.id });
+  room.broadcast({ t: 'start', roster, stageId: match.W.stageData.id, weatherId: match.W.weather?.id ?? null });
   enterPlay(false);
 }
 

@@ -14,9 +14,10 @@ export function createLobby(data, handlers) {
   const cfg = {
     mode: 'battle', name: '', side: 'rider', riderId: firstRider.id, kaijinId: data.kaijin[0].id,
     skills: [...firstRider.defaultSkills], finisher: firstRider.defaultFinisher,
-    kaijinFinisher: data.kaijin[0].defaultFinisher, kaijinPattern: 'none', players: 8, difficulty: 'normal', short: false,
+    kaijinFinisher: data.kaijin[0].defaultFinisher, kaijinPattern: 'none', players: 8, difficulty: 'normal', short: false, stageId: data.stages[0].id,
     ...saved
   };
+  if (cfg.stageId !== 'random' && !data.stages.some(s => s.id === cfg.stageId)) cfg.stageId = data.stages[0].id;
   // 保存されていた値が今のデータと合わないときは初期値に戻す
   if (!data.riderById[cfg.riderId]) cfg.riderId = firstRider.id;
   const r0 = data.riderById[cfg.riderId];
@@ -106,6 +107,7 @@ export function createLobby(data, handlers) {
       selectKaijin(same.id);
     });
     seg('sel-kaijin', data.kaijin.filter(k => k.tribe === cur.tribe).map(k => [k.id, partOf(k, 1)]), () => cfg.kaijinId, v => selectKaijin(v));
+    seg('sel-stage', [...data.stages.map(s => [s.id, s.name]), ['random', 'ランダム']], () => cfg.stageId, v => cfg.stageId = v);
     seg('sel-players', [[4, '4人'], [8, '8人'], [12, '12人']], () => cfg.players, v => cfg.players = v);
     seg('sel-diff', [['easy', 'よわい'], ['normal', 'ふつう'], ['hard', 'つよい']], () => cfg.difficulty, v => cfg.difficulty = v);
     seg('sel-length', [[false, '標準'], [true, '短め']], () => cfg.short, v => cfg.short = v);

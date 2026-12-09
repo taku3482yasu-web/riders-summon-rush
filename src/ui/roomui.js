@@ -44,6 +44,7 @@ export function createRoomUI(data, { onStart, onSettings, onLeave, onChar }) {
       </div>`).join('');
     const humans = room.members.length;
     const total = Math.max(s.players ?? 8, humans);
+    seg('room-stage', [...data.stages.map(st => [st.id, st.name]), ['random', 'ランダム']], s.stageId ?? data.stages[0].id, v => onSettings({ stageId: v }), host);
     seg('room-players', [[4, '4人'], [8, '8人'], [12, '12人']], s.players, v => onSettings({ players: v }), host);
     seg('room-diff', [['easy', 'よわい'], ['normal', 'ふつう'], ['hard', 'つよい']], s.difficulty, v => onSettings({ difficulty: v }), host);
     seg('room-length', [[false, '標準'], [true, '短め']], !!s.short, v => onSettings({ short: v }), host);

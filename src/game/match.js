@@ -11,6 +11,10 @@ import { createZone } from './zone.js';
 import { createFighter } from './fighter.js';
 import { createBot } from './bot.js';
 import { createBosses } from './boss.js';
+import { createGimmicks } from './gimmicks.js';
+import { createWeather } from './weather.js';
+import { inRect } from '../render/world.js';
+import { insideAnyBox } from '../core/physics.js';
 import { capsuleForms } from '../core/rules.js';
 
 const BOT_NAMES = ['アカツキ', 'シグレ', 'ハヤテ', 'カゲロウ', 'ツバメ', 'イブキ', 'コハク', 'ナギ', 'ソウマ', 'ヒビキ', 'ミナト', 'レン', 'アオイ', 'カイ', 'ユズ', 'トキ', 'ホクト', 'ライカ', 'セツナ'];
@@ -20,11 +24,41 @@ export function makeScene() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9fd3ff);
   scene.fog = new THREE.Fog(0x9fd3ff, 80, 220);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x667788, 1.6));
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x667788, 1.6);
+  scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffffff, 1.4);
   sun.position.set(60, 100, 40);
   scene.add(sun);
+  scene.userData.lights = { hemi, sun, base: [1.6, 1.4], light: 1, dark: 1 };
   return scene;
+}
+
+// 天気を決める（weight の割合でランダム）。id を指定したらそれ（オンラインの参加者・テスト用）
+export function pickWeather(balance, rng, id = null) {
+  const list = balance.weather ?? [];
+  if (id) return list.find(w => w.id === id) ?? null;
+  let r = rng.next() * list.reduce((s, w) => s + (w.weight ?? 1), 0);
+  for (const w of list) { r -= w.weight ?? 1; if (r <= 0) return w; }
+  return list[0] ?? null;
+}
+
+// ステージの空・地面と天気の明るさ・霧・空の色を画面に反映する（ホストと参加者で同じ）
+export function applyWeather(scene, stageData, weather) {
+  const sky = new THREE.Color(weather?.sky ?? stageData.sky ?? '#9fd3ff');
+  scene.background = sky.clone();
+  const fog = weather?.fog ?? [80, 220];
+  scene.fog = new THREE.Fog(sky.clone(), fog[0], fog[1]);
+  const L = scene.userData.lights;
+  L.light = weather?.light ?? 1;
+  updateLights(scene);
+  scene.userData.sky = null; // ボスの赤い空はこの色に戻る
+}
+// 明るさ＝天気 ×（暗い場所の中なら弱く）
+export function updateLights(scene, dark = null) {
+  const L = scene.userData.lights;
+  if (dark !== null) L.dark = dark;
+  L.hemi.intensity = L.base[0] * L.light * L.dark;
+  L.sun.intensity = L.base[1] * L.light * L.dark;
 }
 
 // ボスが出る前から倒されるまで、空を赤くする（on=false で元に戻す）
@@ -45,16 +79,20 @@ function shuffle(rng, arr) {
 // net（オンラインのホストのとき）：{ wrapEffects, attach(W), brainFor(human), afterStep(W, dt), onEnd(res) }
 export function createMatch({ data, config, camera, hud, controller, onEnd, net = null }) {
   const balance = data.balance;
-  const stageData = data.stages.find(s => s.id === config.stageId) ?? data.stages[0]; // ステージを選ぶ画面は 4-7
+  const seed = config.seed ?? ((Date.now() & 0xffffff) ^ 0x5eed);
+  const rng = makeRng(seed);
+  const stageData = (config.stageId === 'random' ? rng.pick(data.stages) : data.stages.find(s => s.id === config.stageId)) ?? data.stages[0];
   const scene = makeScene();
   const stage = buildStage(stageData);
   scene.add(stage.group);
-  const seed = config.seed ?? ((Date.now() & 0xffffff) ^ 0x5eed);
+  // 天気（トレーニングは晴れ）
+  const weather = config.mode === 'training' ? pickWeather(balance, rng, config.weatherId ?? balance.weather?.[0]?.id) : pickWeather(balance, rng, config.weatherId);
+  applyWeather(scene, stageData, weather);
 
   const W = {
     scene, stage, stageData, data, balance, camera, hud, mode: config.mode, bossWarn: null,
-    time: 0, elapsed: 0, fighters: [], enemies: [], rng: makeRng(seed),
-    effects: net ? net.wrapEffects(createEffects(scene)) : createEffects(scene), combat: createCombat(), ridersInMatch: [], zone: null, player: null, weather: null, // 天気は 4-7 で決める
+    time: 0, elapsed: 0, fighters: [], enemies: [], rng,
+    effects: net ? net.wrapEffects(createEffects(scene)) : createEffects(scene), combat: createCombat(), ridersInMatch: [], zone: null, player: null, weather,
     ended: false, trainingKills: 0
   };
   // お知らせの宛先（オンラインでは net が各プレイヤーへ送る）
@@ -67,6 +105,9 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
   const enemies = createEnemies(W);
   const bosses = createBosses(W);
   W.bosses = bosses;
+  const gimmicks = createGimmicks(W);
+  W.gimmicks = gimmicks;
+  const weatherFx = createWeather(W);
   W.setSky = (on) => { setBossSky(scene, on, balance.boss?.skyColor ?? '#b71c1c'); W.netSky?.(on); };
   hud.setStage(stage);
 
@@ -74,7 +115,7 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
   const spawnSpots = shuffle(W.rng, stage.areaRects).flatMap(a => [a, a]);
   const used = [];
   const spotFor = (i) => {
-    if (config.mode === 'training') return { x: stageData.spawn.x, z: stageData.spawn.z };
+    if (config.mode === 'training') return safeSpawn();
     const a = spawnSpots[i % spawnSpots.length];
     let best = null, bestD = -1;
     for (let k = 0; k < 12; k++) { // ほかの参加者からなるべく離す
@@ -85,6 +126,17 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
     used.push(best);
     return best;
   };
+
+  // 建物や地形の中に生まれないように（採石場の砂利山など）
+  function safeSpawn() {
+    const { x, z } = stageData.spawn;
+    if (!insideAnyBox(x, z, stage.boxes, 0.8)) return { x, z };
+    for (let r = 3; r < 60; r += 3) for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r;
+      if (Math.abs(px) < stage.halfW - 2 && Math.abs(pz) < stage.halfD - 2 && !insideAnyBox(px, pz, stage.boxes, 0.8)) return { x: px, z: pz };
+    }
+    return { x, z };
+  }
 
   // 人間のプレイヤー（オフラインは自分だけ。オンラインは config.humans の全員、0番がホスト）
   const humans = config.humans ?? [{ id: 'p0', name: config.name, side: config.side, riderId: config.riderId, kaijinId: config.kaijinId, skills: config.skills, finisher: config.finisher, kaijinFinisher: config.kaijinFinisher, kaijinPattern: config.kaijinPattern }];
@@ -130,6 +182,7 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
       W.fighters.push(f);
     }
     W.items.spawnInitial(W.rng);
+    gimmicks.spawnAll();
     W.citizens.spawn(W.rng, balance.citizens);
     enemies.spawnGates();
     enemies.spawnBoxes(W.rng, data.items.spawn.itemBoxes);
@@ -138,6 +191,7 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
     W.announce('最後の1人になるまで戦え！');
   } else {
     setupTraining();
+    gimmicks.spawnAll();
     hud.notice('トレーニング：T ダミー / Y アイテム補充 / H ゲージ満タン / J スーパーアイテム / B ボス');
   }
 
@@ -270,7 +324,7 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
       }
       if (!player.alive) {
         respawnTimer -= dt;
-        if (respawnTimer <= 0) player.respawn(stageData.spawn.x, stageData.spawn.z);
+        if (respawnTimer <= 0) { const p = safeSpawn(); player.respawn(p.x, p.z); }
       }
     }
 
@@ -284,6 +338,8 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
     separate();
     updateCombat(W, dt);
     bosses.update(dt);
+    gimmicks.update(dt);
+    weatherFx.update(dt);
     enemies.update(dt);
     W.citizens.update(dt);
     W.items.update(dt);
@@ -306,6 +362,10 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
       if (spectate) controller.updateCamera(dt, spectate, false);
     }
 
+    // 洞窟・地下通路の中は暗い
+    const viewer = player.alive ? player : (spectate ?? player);
+    const dark = stage.darkRects.some(r => inRect(r, viewer.pos.x, viewer.pos.z)) ? 0.35 : 1;
+    if (dark !== scene.userData.lights.dark) updateLights(scene, dark);
     const area = areaAt(stage.areaRects, player.pos.x, player.pos.z);
     if (area && area.id !== lastArea && player.alive) { lastArea = area.id; hud.notice(area.name); }
     hud.update(dt, W, player.alive ? player : (spectate ?? player), { area: area?.name, spectating: !player.alive && config.mode === 'battle', alive: aliveCount(), firstPerson: !!controller.state?.firstPerson });

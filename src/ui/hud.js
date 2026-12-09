@@ -73,7 +73,7 @@ export function createHud(data) {
     for (const e of W.enemies) {
       if (!e.alive) continue;
       if (e.kind === 'boss') { if (!e.hidden) dot(e.pos.x, e.pos.z, '#ff1744', 6); }
-      else if (e.kind === 'boss_head') continue;
+      else if (e.kind === 'boss_head' || e.isProp) continue;
       else if (e.kind === 'gate') dot(e.pos.x, e.pos.z, '#d04dff', 3.5);
       else if (e.kind === 'box') dot(e.pos.x, e.pos.z, '#ffc107', 2.2);
       else if (Math.hypot(e.pos.x - me.pos.x, e.pos.z - me.pos.z) < 35) dot(e.pos.x, e.pos.z, '#b388ff', 1.4);
@@ -122,7 +122,7 @@ export function createHud(data) {
   function update(dt, W, f, info) {
     const b = W.balance;
     // 左上
-    setText(el.mode, 'mode', W.mode === 'battle' ? 'バトル' : 'トレーニング');
+    setText(el.mode, 'mode', (W.mode === 'battle' ? 'バトル' : 'トレーニング') + (W.weather ? `　天気：${W.weather.name}` : ''));
     if (W.mode === 'battle') {
       setText(el.status, 'status', `残り ${info.alive}人　撃破 ${W.player.stats.kills}　救助 ${W.player.stats.rescued}`);
       const z = W.zone?.state;
@@ -216,6 +216,8 @@ export function createHud(data) {
         else if (f.mode === 'rider' && !f.action && sel?.type === 'super' && f.form?.tier !== 'ultimate') add('R：究極フォームにチェンジ');
       } else if (cz || it) prompt = `G長押し：吸収「${cz ? '一般人' : it.item.name}」`;
     }
+    const seal = f.alive && !info.spectating ? W.gimmicks?.prompt?.(f) : '';
+    if (seal) prompt = prompt ? `${seal}　／　${prompt}` : seal;
     setText(el.prompt, 'prompt', prompt);
     el.prompt.classList.toggle('hidden', !prompt);
 

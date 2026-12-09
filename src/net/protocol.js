@@ -3,8 +3,8 @@
 
 export const MODE_CODE = { human: 0, rider: 1, kaijin: 2, dead: 3 };
 export const MODE_NAME = ['human', 'rider', 'kaijin', 'dead'];
-export const ENEMY_CODE = { gaton: 0, gate_knight: 1, gate: 2, box: 3, dummy: 4, boss: 5, boss_head: 6 };
-export const ENEMY_NAME = ['gaton', 'gate_knight', 'gate', 'box', 'dummy', 'boss', 'boss_head'];
+export const ENEMY_CODE = { gaton: 0, gate_knight: 1, gate: 2, box: 3, dummy: 4, boss: 5, boss_head: 6, drum: 7, pushable: 8 };
+export const ENEMY_NAME = ['gaton', 'gate_knight', 'gate', 'box', 'dummy', 'boss', 'boss_head', 'drum', 'pushable'];
 // ボスの状態のフラグ（ビット）。頭が生きているかは 16 から1本ずつ
 export const BOSS_FLAG = { rage: 1, hidden: 2, vulnerable: 4, stunned: 8, head0: 16 };
 export const DEPLOY_NAME = ['turret', 'mine', 'minion', 'wall', 'clone', 'smoke', 'zone', 'web', 'star', 'timebomb', 'tornado', 'procession'];
@@ -77,6 +77,7 @@ export function packShared(W) {
       const a = [e.id, ENEMY_CODE[e.kind] ?? 0, r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.facing ?? 0), r2(e.hp / e.maxHp)];
       if (e.kind === 'boss') a.push(W.data.enemies.indexOf(e.def), bossFlags(e, W.time));
       if (e.kind === 'boss_head') a.push(e.headIdx, e.boss.id);
+      if (e.kind === 'pushable') a.push(e.variant);
       return a;
     }),
     c: W.citizens.list.map(c => [c.id, r2(c.pos.x), r2(c.pos.z), r2(c.facing), c.danger ? 1 : 0]),

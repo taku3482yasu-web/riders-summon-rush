@@ -120,8 +120,11 @@ export function createEnemies(W) {
   // ── アイテムボックス（ゲートナイトが守っている） ──
   function spawnBoxes(rng, count) {
     const knightDef = W.data.enemyById.gate_knight;
-    for (let i = 0; i < count; i++) {
-      const a = W.stage.areaRects[i % W.stage.areaRects.length];
+    // ステージのギミック item_box で決められたエリアに先に置き、残りはエリアを順に
+    const fixed = (W.stageData?.gimmicks ?? []).filter(g => g.type === 'item_box').flatMap(g => Array(g.count ?? 1).fill(g.area));
+    const total = Math.max(count, fixed.length);
+    for (let i = 0; i < total; i++) {
+      const a = (i < fixed.length ? W.stage.areaRects.find(r => r.id === fixed[i]) : null) ?? W.stage.areaRects[i % W.stage.areaRects.length];
       const p = W.items.freeSpot(rng, a.x0 + 12, a.z0 + 12, a.x1 - 12, a.z1 - 12);
       const mesh = boxWithEdges(1.2, 1.2, 1.2, 0xffc107);
       mesh.position.set(p.x, 0.6, p.z);

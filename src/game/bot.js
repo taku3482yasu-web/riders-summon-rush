@@ -73,7 +73,7 @@ export function createBot(W, f) {
     }
     if (best) return best;
     for (const e of W.enemies) {
-      if (!e.alive || e.kind === 'box' || e.kind === 'dummy' || e.hidden) continue;
+      if (!e.alive || e.kind === 'box' || e.kind === 'dummy' || e.hidden || e.isProp) continue;
       const isBoss = e.kind === 'boss' || e.kind === 'boss_head';
       if (e.kind === 'boss' && e.heads?.some(h => h.alive)) continue; // 頭が残っている間は頭をねらう
       const d = dist(e) - (isBoss ? (e.radius ?? 0) : 0);

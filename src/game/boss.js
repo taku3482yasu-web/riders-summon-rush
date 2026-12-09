@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createBossModel, HEAD_LAYOUT } from '../render/bossmodel.js';
 import { createBar } from '../render/bars.js';
 import { breakBox } from '../render/world.js';
-import { resolveWalls, clampToMap } from '../core/physics.js';
+import { resolveWalls, clampToMap, groundHeightAt } from '../core/physics.js';
 import { meleeSwing, areaHit, fireProjectile, schedule, addDeployable } from './combat.js';
 import * as BR from '../core/boss.js';
 
@@ -243,8 +243,10 @@ export function createBosses(W) {
 
     // 歩くと小さな建物を壊す（メガロゴーレム）
     if (e.def.appear?.fx === 'breakBuildings' && !e.hidden) breakAround(e.pos.x, e.pos.z, e.radius);
-    resolveWalls(e.pos, 0, W.stage.boxes, e.radius);
+    // 低い段（1.6mくらいまで）は乗り越える。高い地形は壁
+    resolveWalls(e.pos, e.pos.y + 1, W.stage.boxes, e.radius);
     clampToMap(e.pos, W.stage.halfW, W.stage.halfD, e.radius);
+    e.pos.y = e.hidden ? 0 : groundHeightAt(e.pos.x, e.pos.z, e.pos.y + 1, W.stage.boxes, e.radius * 0.5);
     pushFighters(e);
 
     e.model.setState({ rage: e.rage, underground: e.hidden, stunned, heads: e.heads.length ? e.heads.map(h => h.alive) : null });

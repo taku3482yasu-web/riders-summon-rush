@@ -9,7 +9,9 @@ import { createBar } from '../render/bars.js';
 import { boxWithEdges } from '../render/toon.js';
 import { createItems } from '../game/items.js';
 import { deployMesh } from '../game/combat.js';
-import { makeScene, setBossSky } from '../game/match.js';
+import { makeScene, setBossSky, applyWeather, updateLights } from '../game/match.js';
+import { propMesh, sealPrompt } from '../game/gimmicks.js';
+import { inRect } from '../render/world.js';
 import * as R from '../core/rules.js';
 import { MODE_NAME, ENEMY_NAME, DEPLOY_NAME, FLAG, BOSS_FLAG, emptyPacket, accumulate } from './protocol.js';
 
@@ -22,15 +24,19 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
   const stageData = data.stages.find(s => s.id === start.stageId) ?? data.stages[0];
   const stage = buildStage(stageData);
   scene.add(stage.group);
+  const weather = (balance.weather ?? []).find(w => w.id === start.weatherId) ?? null;
+  applyWeather(scene, stageData, weather);
+  const sealReady = {};
   hud.setStage(stage);
   for (const g of stage.gates) g.ring.visible = g.core.visible = false;
 
   const effects = createEffects(scene);
   const V = {
-    scene, stage, data, balance, camera, mode: 'battle', elapsed: 0, time: 0, weather: start.weather ?? null,
+    scene, stage, data, balance, camera, mode: 'battle', elapsed: 0, time: 0, weather,
     fighters: [], enemies: [], player: null, trainingKills: 0, effects, zone: null, bossWarn: null
   };
   V.items = createItems(V);
+  V.gimmicks = { prompt: (f) => sealPrompt(stage.props, f, V.time, sealReady) };
   const itemMap = new Map();
 
   // ── キャラクター（ゴースト） ──
@@ -114,6 +120,10 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
     } else if (kind === 'boss_head') {
       const boss = enemyMap.get(extra[1]);
       e.headIdx = extra[0]; e.name = boss?.def?.heads?.[extra[0]]?.name ?? '頭'; e.height = 7; e.radius = 1.8;
+    } else if (kind === 'drum' || kind === 'pushable') {
+      e.mesh = propMesh(kind, extra[0] ?? 0);
+      e.isProp = true; e.lift = e.mesh.userData.lift ?? 0;
+      e.mesh.position.set(x, y + e.lift, z);
     } else if (kind === 'gaton' || kind === 'gate_knight') {
       const def = data.enemyById[kind];
       e.model = createCharacter({ body: hex(def.color), skin: hex(def.color), accent: 0xff1744 });
@@ -134,7 +144,7 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
     }
     if (e.model) scene.add(e.model.root);
     if (e.mesh) scene.add(e.mesh);
-    if (kind !== 'box' && kind !== 'boss') { e.bar = createBar(kind === 'boss_head' ? 1.8 : 1.1); scene.add(e.bar.group); }
+    if (kind !== 'box' && kind !== 'boss' && !e.isProp) { e.bar = createBar(kind === 'boss_head' ? 1.8 : 1.1); scene.add(e.bar.group); }
     return e;
   }
   function removeEnemy(e) {
@@ -270,6 +280,7 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
       else if (type === 'sky') setBossSky(scene, !!a[0], balance.boss?.skyColor ?? '#b71c1c');
       else if (type === 'bw') V.bossWarn = a.length ? { x: a[0], z: a[1], name: a[2] } : null;
       else if (type === 'bb') { if (breakBox(stage, a[0])) hud.redrawMap?.(); }
+      else if (type === 'seal') sealReady[a[0]] = V.time + a[1];
       else if (type === 'fd') hud.feed(a[0]);
       else if (type === 'dm') hud.damageNumber(new THREE.Vector3(a[0], a[1], a[2]), a[3], camera, !!a[4]);
     }
@@ -305,7 +316,8 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
       e.pos.x += (e.tgt.x - e.pos.x) * k; e.pos.y += (e.tgt.y - e.pos.y) * k; e.pos.z += (e.tgt.z - e.pos.z) * k;
       const sp = Math.hypot(e.pos.x - ox, e.pos.z - oz) / Math.max(dt, 1e-3);
       if (e.model) { e.model.root.position.copy(e.pos); e.model.root.rotation.y = e.facing; e.model.update(dt, sp, true); }
-      if (e.mesh) e.mesh.rotation.y += dt * 0.5;
+      if (e.mesh && e.isProp) e.mesh.position.set(e.pos.x, e.pos.y + e.lift, e.pos.z);
+      else if (e.mesh) e.mesh.rotation.y += dt * 0.5;
       if (e.bar) e.bar.set(e.hpR, e.kind === 'gate' ? 0xd04dff : 0xff7043, e.pos.x, e.pos.y + e.height + 0.4, e.pos.z, camera);
     }
     for (const c of citizenMap.values()) {
@@ -353,6 +365,9 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
       if (spectate) { controller.updateCamera(dt, spectate, false); view = spectate; }
     }
 
+    for (const s of stage.props?.seals ?? []) if (s.orb) s.orb.material.color.setHex((sealReady[s.id] ?? 0) > V.time ? 0x546e7a : 0x80deea);
+    const dark = stage.darkRects.some(r => inRect(r, view.pos.x, view.pos.z)) ? 0.35 : 1; // 洞窟・地下通路の中は暗い
+    if (dark !== scene.userData.lights.dark) updateLights(scene, dark);
     const area = areaAt(stage.areaRects, me.pos.x, me.pos.z);
     if (area && area.id !== lastArea && me.alive) { lastArea = area.id; hud.notice(area.name); }
     hud.update(dt, V, view, { area: area?.name, spectating: !me.alive, alive: aliveCount, online: true, firstPerson: !!controller.state?.firstPerson });
