@@ -69,7 +69,7 @@ export function createHud(data) {
     for (const f of W.fighters) {
       if (!f.alive || f === me) continue;
       if (f.hiddenFrom?.(me)) continue; // 姿を消している・煙の中の相手は出さない
-      if (reveal || Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z) < 35) dot(f.pos.x, f.pos.z, f.kind === 'kaijin' ? '#ff5252' : '#ff9800', 2.4);
+      if (reveal || Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z) < 35 * (f.radarMult?.() ?? 1)) dot(f.pos.x, f.pos.z, f.kind === 'kaijin' ? '#ff5252' : '#ff9800', 2.4);
     }
     const [px, pz] = toMap(me.pos.x, me.pos.z);
     ctx.save();

@@ -224,8 +224,78 @@ export function createCharacter({ body = 0x3949ab, skin = 0xffd7b5, hair = 0x3e2
     return g;
   };
 
-  function setLook({ mode = 'human', color, accentColor, armor = false, scale = 1, hornsOn = false, style = null, wings = false, cape = false, mane = false, halo = false, tails = 0 }) {
+  // ── 怪人の種族の頭の飾り（東＝角、西＝コウモリの耳と翼、北＝毛皮と氷のとげ、南＝羽根の冠）──
+  const tribeParts = {};
+  const iceMat = new THREE.MeshBasicMaterial({ color: 0xb3e5fc });
+  function tribePart(tribe) {
+    if (tribeParts[tribe]) return tribeParts[tribe];
+    const head = new THREE.Group(), body = new THREE.Group();
+    if (tribe === 'west') {
+      for (const s of [-1, 1]) {
+        const ear = ol(new THREE.Mesh(cone(0.13, 0.35, 3), skinMat));
+        ear.position.set(s * 0.3, 0.32, 0); ear.rotation.z = s * -0.6;
+        head.add(ear);
+        const wing = ol(new THREE.Mesh(cone(0.35, 0.9, 3), accentMat));
+        wing.position.set(s * 0.45, 1.25, -0.3); wing.rotation.set(-0.3, 0, s * -1.9);
+        body.add(wing);
+      }
+    } else if (tribe === 'north') {
+      const fur = ol(new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.13, 6, 16), toon(0xeceff1)));
+      fur.rotation.x = Math.PI / 2; fur.position.y = 1.32;
+      body.add(fur);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 4 - 0.5) * 2.4;
+        const spike = new THREE.Mesh(cone(0.06, 0.35, 5), iceMat);
+        spike.position.set(Math.sin(a) * 0.3, 0.3 + Math.cos(a) * 0.1, -Math.cos(a) * 0.12);
+        spike.rotation.set(-0.3, 0, -a * 0.5);
+        head.add(spike);
+      }
+    } else if (tribe === 'south') {
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 4 - 0.5) * 1.8;
+        const feather = ol(new THREE.Mesh(box(0.08, 0.45, 0.03), i % 2 ? accentMat : skinMat));
+        feather.position.set(Math.sin(a) * 0.3, 0.45, -0.05);
+        feather.rotation.z = -a * 0.7;
+        head.add(feather);
+      }
+    }
+    headPivot.add(head); rig.add(body);
+    return (tribeParts[tribe] = { head, body });
+  }
+
+  // 模様：胴体の上に、少し大きい透明な殻をかぶせる（白い部分が2色目になる）
+  let patternShell = null;
+  function setPattern(src, c, emissive) {
+    const tex = patternTexture(src);
+    if (!tex) { if (patternShell) patternShell.visible = false; return; }
+    if (!patternShell) {
+      patternShell = new THREE.Mesh(torso.geometry, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
+      patternShell.position.copy(torso.position);
+      patternShell.scale.setScalar(1.03);
+      torso.parent.add(patternShell);
+    }
+    patternShell.material.map = tex;
+    patternShell.material.color.set(c ?? 0xffffff);
+    patternShell.material.opacity = emissive ? 1 : 0.85;
+    patternShell.material.needsUpdate = true;
+    patternShell.visible = true;
+  }
+
+  function setLook({ mode = 'human', color, accentColor, armor = false, scale = 1, hornsOn = false, style = null, wings = false, cape = false, mane = false, halo = false, tails = 0,
+    tribe = null, role = null, pattern = null, patternColor, patternGlow = false }) {
     const isRider = mode === 'rider';
+    // 怪人：種族の飾りと型の体形
+    for (const [t, p] of Object.entries(tribeParts)) p.head.visible = p.body.visible = mode === 'kaijin' && t === tribe;
+    if (mode === 'kaijin' && tribe && tribe !== 'east') { const p = tribePart(tribe); p.head.visible = p.body.visible = true; }
+    if (mode === 'kaijin' && tribe) hornsOn = tribe === 'east';
+    const shape = mode === 'kaijin' ? role : null;
+    torso.scale.set(shape === 'tank' ? 1.3 : shape === 'attack' ? 0.85 : 1, shape === 'tank' ? 1.1 : 1, shape === 'tank' ? 1.25 : shape === 'attack' ? 0.85 : 1);
+    legL.scale.setScalar(shape === 'tank' ? 1.25 : 1); legR.scale.setScalar(shape === 'tank' ? 1.25 : 1);
+    armL.scale.setScalar(shape === 'tank' ? 1.3 : shape === 'attack' ? 1.1 : 1); armR.scale.copy(armL.scale);
+    anim.float = shape === 'disrupt';
+    if (mode === 'kaijin') scale *= shape === 'tank' ? 1.12 : shape === 'disrupt' ? 0.88 : 1;
+    setPattern(mode === 'kaijin' ? pattern : null, patternColor, patternGlow);
+    if (patternShell) patternShell.scale.copy(torso.scale).multiplyScalar(1.03);
     helmet.visible = isRider;
     for (const [id, g] of Object.entries(styles)) g.visible = isRider && id === style;
     const st = isRider ? helmetStyle(style) : null;
@@ -256,6 +326,11 @@ export function createCharacter({ body = 0x3949ab, skin = 0xffd7b5, hair = 0x3e2
     armR.rotation.x = swing * 0.8;
     armL.rotation.z = armR.rotation.z = 0;
     rig.position.y = onGround ? Math.abs(Math.sin(anim.walk)) * 0.05 * Math.min(speed / 6, 1) : 0;
+    if (anim.float) { // 妨害型は少し浮いている
+      anim.bob = (anim.bob ?? 0) + dt * 2.5;
+      rig.position.y = 0.3 + Math.sin(anim.bob) * 0.08;
+      legL.rotation.x = 0.4; legR.rotation.x = 0.2;
+    }
 
     if (anim.pose > 0) { // 変身ポーズ（腕を斜めに構える）
       anim.pose = Math.max(0, anim.pose - dt);
@@ -294,10 +369,31 @@ export function createCharacter({ body = 0x3949ab, skin = 0xffd7b5, hair = 0x3e2
   };
 }
 
+// 怪人の模様の画像（ブラウザのときだけ読み込む。同じ画像は1回だけ）
+const patternCache = {};
+function patternTexture(src) {
+  if (!src || typeof document === 'undefined') return null;
+  if (!patternCache[src]) {
+    const t = new THREE.TextureLoader().load(src);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = THREE.SRGBColorSpace;
+    patternCache[src] = t;
+  }
+  return patternCache[src];
+}
+
 // フォームの look（data/riders.json）を setLook の引数にする
 export function riderLook(rider, form) {
   const L = form.look ?? {};
   const hx = (c) => (typeof c === 'string' ? parseInt(c.replace('#', ''), 16) : c);
   return { mode: 'rider', color: hx(L.color), accentColor: hx(L.accent), armor: !!L.armor, style: rider?.id ?? null,
     wings: !!L.wings, cape: !!L.cape, mane: !!L.mane, halo: !!L.halo, tails: L.tails ?? 0 };
+}
+
+// 怪人の見た目（種族・型・模様）を setLook の引数にする
+export function kaijinLook(kaijin, stage, pattern, customize) {
+  const hx = (c) => (typeof c === 'string' ? parseInt(c.replace('#', ''), 16) : c);
+  const p = customize?.kaijin?.patterns?.find(x => x.id === pattern);
+  return { mode: 'kaijin', color: hx(kaijin.color), accentColor: hx(kaijin.accent), hornsOn: true, scale: stage.scale,
+    tribe: kaijin.tribe, role: kaijin.role, pattern: p?.texture ?? null, patternColor: hx(kaijin.accent), patternGlow: !!p?.emissive };
 }

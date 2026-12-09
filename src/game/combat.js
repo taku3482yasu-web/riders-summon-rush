@@ -1,7 +1,7 @@
 // 技の動き（moves.json の shape ごと）・弾・設置物・ダメージのやり取り
 import * as THREE from 'three';
 import { inBeam, lineBlocked, resolveWalls, clampToMap } from '../core/physics.js';
-import { addGauge, buffValue, isBehind, distToSegment } from '../core/rules.js';
+import { addGauge, buffValue, isBehind, distToSegment, tribeChill } from '../core/rules.js';
 import { toon } from '../render/toon.js';
 import { createCharacter } from '../render/character.js';
 
@@ -59,6 +59,9 @@ export function dealHit(W, owner, target, hit) {
     if (owner.stats) owner.stats.damage += dealt;
     if (owner.isFighter && !hit.finisher && !hit.counter) addGauge(owner, W.balance, dealt * W.balance.finisherGauge.dealt);
     if (hit.drain && owner.heal) owner.heal(dealt * hit.drain);
+    // 北の怪人：当てた相手を少し遅くする
+    const chill = owner.mode === 'kaijin' && tribeChill(owner.kaijin, W.weather, W.balance);
+    if (chill && target.applySlow) target.applySlow(chill.slow, chill.time);
     // 触れた相手を遅くする（氷の鎧など）
     const cs = target.buffs && buffValue(target.buffs, 'contactSlow', W.time);
     if (cs && hit.melee && owner.applySlow) owner.applySlow(cs, 2);

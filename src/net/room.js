@@ -145,7 +145,7 @@ function cleanProfile(p = {}) {
     name: str(p.name, 10), side: p.side === 'kaijin' ? 'kaijin' : 'rider',
     riderId: str(p.riderId, 30), kaijinId: str(p.kaijinId, 30),
     skills: Array.isArray(p.skills) ? p.skills.slice(0, 3).map(s => str(s, 40)) : [],
-    finisher: str(p.finisher, 40), kaijinFinisher: str(p.kaijinFinisher, 40)
+    finisher: str(p.finisher, 40), kaijinFinisher: str(p.kaijinFinisher, 40), kaijinPattern: str(p.kaijinPattern, 20)
   };
 }
 
@@ -159,5 +159,6 @@ export function fixProfile(data, p) {
   const k = data.kaijinById[out.kaijinId] ?? data.kaijin[0];
   out.kaijinId = k.id;
   if (!k.finishers.some(f => f.base === out.kaijinFinisher)) out.kaijinFinisher = k.defaultFinisher;
+  if (!data.customize?.kaijin?.patterns?.some(p => p.id === out.kaijinPattern && !p.unlock)) out.kaijinPattern = 'none';
   return out;
 }

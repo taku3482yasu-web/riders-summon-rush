@@ -51,7 +51,7 @@ let screen = 'lobby';    // lobby / room / play / results
 const online = () => !!room;
 const isHost = () => room?.role === 'host';
 const myId = () => (isHost() ? 'p0' : room?.id);
-const profileOf = (cfg) => ({ name: cfg.name, side: cfg.side, riderId: cfg.riderId, kaijinId: cfg.kaijinId, skills: cfg.skills, finisher: cfg.finisher, kaijinFinisher: cfg.kaijinFinisher });
+const profileOf = (cfg) => ({ name: cfg.name, side: cfg.side, riderId: cfg.riderId, kaijinId: cfg.kaijinId, skills: cfg.skills, finisher: cfg.finisher, kaijinFinisher: cfg.kaijinFinisher, kaijinPattern: cfg.kaijinPattern });
 
 function hideScreens() {
   for (const id of ['lobby', 'room', 'results', 'overlay']) $(id).classList.add('hidden');

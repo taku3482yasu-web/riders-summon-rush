@@ -123,3 +123,28 @@ export function distToSegment(px, pz, ax, az, bx, bz) {
 export function segmentHitsCircle(ax, az, bx, bz, cx, cz, r) {
   return distToSegment(cx, cz, ax, az, bx, bz) <= r;
 }
+
+// ── 怪人の種族の特性（kaijin.tribeTrait と balance.tribe。天気は W.weather＝balance.weather の1つ）──
+// 天気がその特性を強める・発動させるか
+export function weatherEffect(weather) { return weather?.effect ?? null; }
+// 東：夜・霧のとき、他の人に見える距離の倍率（ふだんは 1）
+export function tribeSightMult(kaijin, weather, balance) {
+  if (kaijin?.tribeTrait !== 'nightFogStealth' || weatherEffect(weather) !== 'nightFogStealth') return 1;
+  return 1 - (balance.tribe?.nightFogStealth ?? 0.3);
+}
+// 西：取り込んだときに回復する割合（雷雨で 15%）
+export function tribeAbsorbHeal(kaijin, weather, balance) {
+  if (kaijin?.tribeTrait !== 'absorbHeal') return 0;
+  return weatherEffect(weather) === 'absorbHealBoost' ? 0.15 : (balance.tribe?.absorbHeal ?? 0.1);
+}
+// 北：当てた相手を遅くする（雪で 15%）
+export function tribeChill(kaijin, weather, balance) {
+  if (kaijin?.tribeTrait !== 'chill') return null;
+  const c = balance.tribe?.chill ?? { slow: 0.1, time: 2 };
+  return { slow: weatherEffect(weather) === 'chillBoost' ? 0.15 : c.slow, time: c.time };
+}
+// 南：昼・晴れか、砂地のエリアで攻撃力アップ
+export function tribeSunMult(kaijin, weather, area, balance) {
+  if (kaijin?.tribeTrait !== 'sunPower') return 1;
+  return weatherEffect(weather) === 'sunPower' || area?.sand ? 1 + (balance.tribe?.sunPower ?? 0.1) : 1;
+}

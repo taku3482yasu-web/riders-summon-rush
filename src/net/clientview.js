@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { buildStage, areaAt } from '../render/world.js';
 import { createEffects } from '../render/effects.js';
-import { createCharacter, riderLook } from '../render/character.js';
+import { createCharacter, riderLook, kaijinLook } from '../render/character.js';
 import { createBar } from '../render/bars.js';
 import { boxWithEdges } from '../render/toon.js';
 import { createItems } from '../game/items.js';
@@ -25,7 +25,7 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
 
   const effects = createEffects(scene);
   const V = {
-    scene, stage, data, balance, camera, mode: 'battle', elapsed: 0, time: 0,
+    scene, stage, data, balance, camera, mode: 'battle', elapsed: 0, time: 0, weather: start.weather ?? null,
     fighters: [], enemies: [], player: null, trainingKills: 0, effects, zone: null
   };
   V.items = createItems(V);
@@ -59,12 +59,14 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
     g.hasBuff = (k) => (k === 'reveal' && g.reveal) || (k === 'stealth' && !!(g.flags & FLAG.stealth));
     g.flags = 0; g.blindLeft = 0;
     g.isBlind = () => g.blindLeft > 0;
+    g.radarMult = () => (g.mode === 'kaijin' ? R.tribeSightMult(kaijin, V.weather, balance) : 1);
     g.isFrozen = () => !!(g.flags & FLAG.frozen);
     // viewer から見えないか（姿を消している・煙の中）。判定はホストと同じ
     g.hiddenFrom = (viewer) => {
       if (!viewer || viewer === g) return false;
       const d = Math.hypot(viewer.pos.x - g.pos.x, viewer.pos.z - g.pos.z);
       if ((g.flags & FLAG.stealth) && d > (balance.stealth?.visibleDistance ?? 4)) return true;
+      if (g.mode === 'kaijin' && V.weather?.fog && d > V.weather.fog[1] * R.tribeSightMult(kaijin, V.weather, balance)) return true;
       return d > 4 && !!(g.flags & FLAG.smoke);
     };
     return g;
@@ -79,7 +81,7 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
     g.lookKey = key;
     const m = g.model;
     if (g.mode === 'rider' && g.form) m.setLook(riderLook(g.rider ?? data.riderById[g.riderId], g.form));
-    else if (g.mode === 'kaijin') m.setLook({ mode: 'kaijin', color: hex(g.kaijin.color), accentColor: hex(g.kaijin.accent), hornsOn: true, scale: g.stage().scale });
+    else if (g.mode === 'kaijin') m.setLook(kaijinLook(g.kaijin, g.stage(), g.loadout?.pattern, data.customize));
     else if (g.mode === 'human') m.setLook({ mode: 'human', accentColor: hex(g.rider.color) });
     const s = g.mode === 'kaijin' ? g.stage().scale : 1;
     g.radius = 0.5 * s; g.height = 2 * s;

@@ -5,7 +5,8 @@
 //            weaponNext, capsuleSelect }
 import * as THREE from 'three';
 import { groundHeightAt, resolveWalls, clampToMap } from '../core/physics.js';
-import { createCharacter, riderLook } from '../render/character.js';
+import { createCharacter, riderLook, kaijinLook } from '../render/character.js';
+import { areaAt } from '../render/world.js';
 import { createBar } from '../render/bars.js';
 import * as R from '../core/rules.js';
 import { executeMove, meleeSwing, fireProjectile, dealHit, hostilesOf, autoFireAt, inSmoke } from './combat.js';
@@ -63,6 +64,7 @@ export function createFighter(W, cfg) {
     let m = 1;
     if (f.mode === 'rider' && f.form) m = rider.stats.attack * f.form.stats.attack;
     else if (!isRider) m = kaijin.roleStats.attack * (1 + 0.08 * (f.step - 1));
+    if (f.mode === 'kaijin') m *= R.tribeSunMult(kaijin, W.weather, areaAt(W.stage.areaRects ?? [], f.pos.x, f.pos.z), balance);
     const berserk = R.buffValue(f.buffs, 'berserk', W.time); // HPが減るほど強くなる
     if (berserk) m *= 1 + (berserk - 1) * (1 - f.healthRatio());
     return m * R.combinedMult(f.buffs, 'attack', W.time);
@@ -102,8 +104,11 @@ export function createFighter(W, cfg) {
     if (!viewer || viewer === f) return false;
     const d = Math.hypot(viewer.pos.x - f.pos.x, viewer.pos.z - f.pos.z);
     if (f.hasBuff('stealth') && d > (balance.stealth?.visibleDistance ?? 4)) return true;
+    if (f.mode === 'kaijin' && W.weather?.fog && d > W.weather.fog[1] * R.tribeSightMult(kaijin, W.weather, balance)) return true; // 夜・霧の妖族
     return d > 4 && inSmoke(W, f.pos.x, f.pos.z);
   };
+  // ミニマップに出る距離の倍率
+  f.radarMult = () => (f.mode === 'kaijin' ? R.tribeSightMult(kaijin, W.weather, balance) : 1);
 
   // ── 持ち物 ──
   f.give = (item) => {
@@ -332,6 +337,8 @@ export function createFighter(W, cfg) {
       f.absorbSkill = kaijin.absorbMoves[absorbKind(t)];
       f.cd.special = 0;
       f.stats.absorbed++;
+      const heal = R.tribeAbsorbHeal(kaijin, W.weather, balance); // 西：取り込むたびに回復
+      if (heal) f.hp = Math.min(f.maxHp, f.hp + f.maxHp * heal);
       if (t.isCitizen) W.citizens.remove(t); else W.items.take(t);
       W.effects.ring(f.pos.x, f.pos.z, 2.2, 0xe040fb);
       W.tell(f, `吸収！ 新しい技：${data.moveById[f.absorbSkill].name}（X）`);
@@ -601,7 +608,7 @@ export function createFighter(W, cfg) {
     if (key !== f.lookKey) {
       f.lookKey = key;
       if (f.mode === 'rider') model.setLook(riderLook(rider, f.form));
-      else if (f.mode === 'kaijin') model.setLook({ mode: 'kaijin', color: hex(kaijin.color), accentColor: hex(kaijin.accent), hornsOn: true, scale: f.stage().scale });
+      else if (f.mode === 'kaijin') model.setLook(kaijinLook(kaijin, f.stage(), f.loadout?.pattern, data.customize));
       else if (f.mode === 'human') model.setLook({ mode: 'human', accentColor: hex(rider.color) });
       f.radius = 0.5 * (f.mode === 'kaijin' ? f.stage().scale : 1);
       f.height = 2 * (f.mode === 'kaijin' ? f.stage().scale : 1);

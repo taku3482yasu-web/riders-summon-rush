@@ -14,7 +14,7 @@ export function createLobby(data, handlers) {
   const cfg = {
     mode: 'battle', name: '', side: 'rider', riderId: firstRider.id, kaijinId: data.kaijin[0].id,
     skills: [...firstRider.defaultSkills], finisher: firstRider.defaultFinisher,
-    kaijinFinisher: data.kaijin[0].defaultFinisher, players: 8, difficulty: 'normal', short: false,
+    kaijinFinisher: data.kaijin[0].defaultFinisher, kaijinPattern: 'none', players: 8, difficulty: 'normal', short: false,
     ...saved
   };
   // 保存されていた値が今のデータと合わないときは初期値に戻す
@@ -149,6 +149,8 @@ export function createLobby(data, handlers) {
         if (!k.finishers.some(x => x.base === cfg.kaijinFinisher)) cfg.kaijinFinisher = k.defaultFinisher;
         chip(fn, f.base, cfg.kaijinFinisher === f.base, () => { cfg.kaijinFinisher = f.base; render(); }, `　→完全体：${move(f.perfect).name}`);
       }
+      // 模様（チャレンジで解放するものは、まだ出さない）
+      seg('sel-pattern', data.customize.kaijin.patterns.filter(p => !p.unlock).map(p => [p.id, p.name]), () => cfg.kaijinPattern, v => cfg.kaijinPattern = v);
     }
     const ready = !isRider || cfg.skills.length === 3;
     $('start-btn').disabled = !ready;
