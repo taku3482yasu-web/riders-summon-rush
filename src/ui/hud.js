@@ -80,10 +80,15 @@ export function createHud(data) {
     }
     for (const c of W.citizens.list) if (Math.hypot(c.pos.x - me.pos.x, c.pos.z - me.pos.z) < 40) dot(c.pos.x, c.pos.z, c.danger ? '#ffeb3b' : '#80cbc4', 1.4);
     const reveal = me.hasBuff?.('reveal');
+    const radar = me.radarRange?.() ?? 0; // ガチンコレーダー
+    if (radar) { const [rx, rz] = toMap(me.pos.x, me.pos.z); ctx.strokeStyle = 'rgba(105,240,174,0.6)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(rx, rz, radar * sx, radar * sz, 0, 0, Math.PI * 2); ctx.stroke(); }
+    // 補給投下の場所
+    if (W.dropWarn) { const [dx, dz] = toMap(W.dropWarn.x, W.dropWarn.z); ctx.fillStyle = '#ab47bc'; ctx.fillRect(dx - 4, dz - 4, 8, 8); ctx.strokeStyle = '#fff'; ctx.strokeRect(dx - 4, dz - 4, 8, 8); }
     for (const f of W.fighters) {
       if (!f.alive || f === me) continue;
       if (f.hiddenFrom?.(me)) continue; // 姿を消している・煙の中の相手は出さない
-      if (reveal || Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z) < 35 * (f.radarMult?.() ?? 1)) dot(f.pos.x, f.pos.z, f.kind === 'kaijin' ? '#ff5252' : '#ff9800', 2.4);
+      const fd = Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z);
+      if (reveal || fd < radar || fd < 35 * (f.radarMult?.() ?? 1)) dot(f.pos.x, f.pos.z, f.kind === 'kaijin' ? '#ff5252' : '#ff9800', 2.4);
     }
     const [px, pz] = toMap(me.pos.x, me.pos.z);
     ctx.save();
@@ -184,7 +189,8 @@ export function createHud(data) {
 
     // 持ち物
     if (f.kind === 'rider') {
-      const w = f.weapons.map((x, i) => `<div class="inv${i === f.wIdx ? ' sel' : ''}">${x ? esc(x.name) + (x.ammo !== undefined ? ` <small>${x.ammo}</small>` : '') : '素手'}</div>`).join('');
+      const count = (x) => (x.ammo !== undefined ? ` <small>${x.ammo}/${x.ammoMax ?? x.ammo}</small>` : x.kind === 'throw' ? ` <small>×${x.count}</small>` : '');
+      const w = f.weapons.map((x, i) => `<div class="inv${i === f.wIdx ? ' sel' : ''}${x?.element ? ' el-' + x.element : ''}"${x ? ` style="border-color:${esc(x.color ?? '#fff')}"` : ''}>${x ? esc(x.name) + count(x) : '素手'}</div>`).join('');
       setHtml(el.weapons, 'w', w);
       const caps = [0, 1, 2].map(i => {
         const c = f.capsules[i];
@@ -198,7 +204,7 @@ export function createHud(data) {
       setHtml(el.weapons, 'w', '<div class="inv">爪（怪人は武器を持てない）</div>');
       setHtml(el.capsules, 'c', f.heldSuper ? `<div class="inv cap super sel">★${esc(f.heldSuper.name)}（上位体でG長押し）</div>` : '<div class="inv empty">アイテムは G 長押しで吸収</div>');
     }
-    const sup = f.supports.length ? f.supports.map((x, i) => `<div class="inv${i === f.sIdx ? ' sel' : ''}">${esc(x.name)}</div>`).join('') : '<div class="inv empty">サポートなし</div>';
+    const sup = f.supports.length ? f.supports.map((x, i) => `<div class="inv${i === f.sIdx ? ' sel' : ''}">${esc(x.name)}${x.passive ? ' <small>持っているだけで効く</small>' : ''}</div>`).join('') : '<div class="inv empty">サポートなし</div>';
     setHtml(el.supports, 's', sup);
 
     // 近くの物の案内
@@ -216,6 +222,8 @@ export function createHud(data) {
         else if (f.mode === 'rider' && !f.action && sel?.type === 'super' && f.form?.tier !== 'ultimate') add('R：究極フォームにチェンジ');
       } else if (cz || it) prompt = `G長押し：吸収「${cz ? '一般人' : it.item.name}」`;
     }
+    const charge = f.alive ? f.chargeRatio?.() ?? 0 : 0; // ロングボウのため
+    if (charge > 0) prompt = `ため ${'■'.repeat(Math.round(charge * 10))}${'□'.repeat(10 - Math.round(charge * 10))} ${Math.round(charge * 100)}%${charge >= 1 ? '（離して撃つ）' : ''}`;
     const seal = f.alive && !info.spectating ? W.gimmicks?.prompt?.(f) : '';
     if (seal) prompt = prompt ? `${seal}　／　${prompt}` : seal;
     setText(el.prompt, 'prompt', prompt);

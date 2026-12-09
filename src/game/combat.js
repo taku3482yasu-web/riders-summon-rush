@@ -115,9 +115,14 @@ export function fireProjectile(W, owner, o) {
     vx: sx * o.speed, vz: sz * o.speed, vy: o.gravity ? (P_GRAVITY * time) / 2 : 0, speed: o.speed,
     gravity: !!o.gravity, life: time, size, explode: o.explode ?? 0, color: hex(o.color),
     pierce: !!o.pierce, homing: o.homing ?? 0, split: o.split ?? 0, hitSet: o.pierce ? new Set() : null,
+    // 投げる武器：fuse 秒で爆発（地面や壁で止まって待つ）、sticky はくっつく、blindRadius は閃光
+    fuse: o.fuse ?? 0, sticky: !!o.sticky, blindRadius: o.blindRadius ?? 0, blind: o.blind ?? 0, rest: false, stuck: null,
+    falloff: !!o.falloff, sx: 0, sz: 0, range: o.range,
     hit: { ...pickKeys(o, HIT_KEYS), damage: o.damage, finisher: o.finisher, knock: o.explode ? 4 : (o.knock ?? 1), projectile: true, backstabMult: o.backstabMult },
     mesh: W.effects.bullet(hex(o.color), size)
   };
+  p.sx = p.x; p.sz = p.z;
+  if (p.fuse) p.life = p.fuse;
   p.mesh.position.set(p.x, p.y, p.z);
   W.combat.projectiles.push(p);
   return p;
@@ -126,6 +131,27 @@ export function fireProjectile(W, owner, o) {
 function explodeAt(W, p) {
   areaHit(W, p.owner, p.x, p.z, p.explode, p.hit, p.y - 1);
   W.effects.ring(p.x, p.z, p.explode, p.color);
+}
+
+// 閃光弾：blindRadius の中で、光の方を向いていて、建物にさえぎられていない相手が目くらまし
+function flashAt(W, p) {
+  W.effects.ring(p.x, p.z, p.blindRadius, 0xffffff, 0.5);
+  W.effects.pillar(p.x, p.y, p.z, 0xffffff);
+  for (const t of hostilesOf(W, p.owner)) {
+    if (!t.isFighter) continue;
+    const dx = p.x - t.pos.x, dz = p.z - t.pos.z, d = Math.hypot(dx, dz);
+    if (d > p.blindRadius) continue;
+    const looking = d < 1.5 || (dx * Math.sin(t.facing) + dz * Math.cos(t.facing)) / d > 0; // 前の半分
+    if (!looking || lineBlocked(t.pos.x, t.pos.z, p.x, p.z, W.stage.boxes, t.pos.y + 1.5)) continue;
+    t.blindUntil = Math.max(t.blindUntil, W.time + p.blind);
+    W.tell?.(t, '閃光で目がくらんだ！');
+  }
+}
+
+// 投げた物の時間切れ（爆発・閃光）
+function detonate(W, p) {
+  if (p.blindRadius) flashAt(W, p);
+  else if (p.explode) explodeAt(W, p);
 }
 
 // 当たった（または消えた）弾が小さな弾に分かれる
@@ -622,22 +648,36 @@ export function updateCombat(W, dt) {
         p.vx = Math.sin(a) * p.speed; p.vz = Math.cos(a) * p.speed;
       }
     }
-    p.x += p.vx * dt; p.z += p.vz * dt;
-    if (p.gravity) { p.vy -= P_GRAVITY * dt; p.y += p.vy * dt; }
-    p.mesh.position.set(p.x, p.y, p.z);
-    let done = p.life <= 0 || p.y < 0;
-    if (!done) {
-      for (const t of hostilesOf(W, p.owner)) {
-        if (p.hitSet?.has(t)) continue;
-        if (Math.hypot(t.pos.x - p.x, t.pos.z - p.z) < t.radius + 0.35 && p.y > t.pos.y - 0.2 && p.y < t.pos.y + (t.height ?? 2) + 0.3) {
-          if (t.buffs && buffValue(t.buffs, 'projectileBlock', W.time)) { W.effects.ring(p.x, p.z, 0.8, 0xffffff, 0.3); done = true; break; }
-          if (!p.explode) dealHit(W, p.owner, t, p.hit);
-          if (p.pierce && !p.explode) { p.hitSet.add(t); continue; }
-          done = true; break;
+    if (p.fuse) { // 投げた物：飛ぶ→止まる→時間で爆発
+      if (updateThrown(W, p, dt)) { detonate(W, p); W.effects.remove(p.mesh); C.projectiles.splice(i, 1); }
+      continue;
+    }
+    // 速い弾が相手をすり抜けないように、1回に0.8mずつ進めて調べる
+    const sub = Math.max(1, Math.ceil((Math.hypot(p.vx, p.vz) * dt) / 0.8));
+    let done = false;
+    for (let n = 0; n < sub && !done; n++) {
+      const h = dt / sub;
+      p.x += p.vx * h; p.z += p.vz * h;
+      if (p.gravity) { p.vy -= P_GRAVITY * h; p.y += p.vy * h; }
+      done = p.life <= 0 || p.y < 0;
+      if (!done) {
+        for (const t of hostilesOf(W, p.owner)) {
+          if (p.hitSet?.has(t)) continue;
+          if (Math.hypot(t.pos.x - p.x, t.pos.z - p.z) < t.radius + 0.35 && p.y > t.pos.y - 0.2 && p.y < t.pos.y + (t.height ?? 2) + 0.3) {
+            if (t.buffs && buffValue(t.buffs, 'projectileBlock', W.time)) { W.effects.ring(p.x, p.z, 0.8, 0xffffff, 0.3); done = true; break; }
+            if (!p.explode) {
+              // 散弾：遠いほど弱い（撃った所からの距離で、最低3割）
+              const k = p.falloff ? Math.max(0.3, 1 - Math.hypot(p.x - p.sx, p.z - p.sz) / p.range) : 1;
+              dealHit(W, p.owner, t, k === 1 ? p.hit : { ...p.hit, damage: p.hit.damage * k });
+            }
+            if (p.pierce && !p.explode) { p.hitSet.add(t); continue; }
+            done = true; break;
+          }
         }
       }
+      if (!done) done = W.stage.boxes.some(b => p.y < b.top && p.x > b.minX && p.x < b.maxX && p.z > b.minZ && p.z < b.maxZ);
     }
-    if (!done) done = W.stage.boxes.some(b => p.y < b.top && p.x > b.minX && p.x < b.maxX && p.z > b.minZ && p.z < b.maxZ);
+    p.mesh.position.set(p.x, p.y, p.z);
     if (done) {
       if (p.explode) explodeAt(W, p);
       if (p.split) splitAt(W, p);
@@ -655,6 +695,39 @@ export function updateCombat(W, dt) {
   }
   updateStarLines(W);
 }
+
+// 投げた物の動き。true を返すと爆発する
+function updateThrown(W, p, dt) {
+  p.life -= dt;
+  if (p.stuck) { // くっついた相手について行く
+    const t = p.stuck;
+    if (t.alive) { p.x = t.pos.x + p.ox; p.y = t.pos.y + p.oy; p.z = t.pos.z + p.oz; }
+    else p.stuck = null;
+  } else if (!p.rest) {
+    const px = p.x, pz = p.z;
+    p.x += p.vx * dt; p.z += p.vz * dt;
+    p.vy -= P_GRAVITY * dt; p.y += p.vy * dt;
+    const wall = W.stage.boxes.find(b => p.y < b.top && p.x > b.minX && p.x < b.maxX && p.z > b.minZ && p.z < b.maxZ);
+    if (wall) {
+      if (py(p, wall)) { p.y = wall.top + 0.15; p.rest = true; } // 屋根の上に落ちた
+      else { p.x = px; p.z = pz; p.vx = 0; p.vz = 0; if (p.sticky) p.rest = true; } // 壁に当たった（粘着はくっつく）
+    }
+    if (p.y <= 0.15) { p.y = 0.15; p.rest = true; }
+    if (!p.rest) {
+      for (const t of hostilesOf(W, p.owner)) {
+        if (Math.hypot(t.pos.x - p.x, t.pos.z - p.z) > t.radius + 0.35 || p.y < t.pos.y - 0.2 || p.y > t.pos.y + (t.height ?? 2) + 0.3) continue;
+        if (p.sticky) { p.stuck = t; p.ox = p.x - t.pos.x; p.oy = Math.min(p.y - t.pos.y, (t.height ?? 2) * 0.7); p.oz = p.z - t.pos.z; W.tell?.(t, '粘着爆弾がくっついた！'); }
+        else if (!p.explode && !p.blindRadius) { dealHit(W, p.owner, t, p.hit); return true; }
+        else { p.vx *= -0.2; p.vz *= -0.2; }
+        break;
+      }
+    }
+  }
+  if (p.rest || p.stuck) { p.vx = 0; p.vy = 0; p.vz = 0; } // 参加者の画面で動かないように
+  p.mesh.position.set(p.x, p.y, p.z);
+  return p.life <= 0;
+}
+const py = (p, b) => p.y - p.vy * 0.05 >= b.top - 0.3; // 上から落ちてきたか
 
 // 設置物ごとの動き。true を返すと消える
 function updateDeployable(W, d, dt) {

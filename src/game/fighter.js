@@ -9,7 +9,7 @@ import { createCharacter, riderLook, kaijinLook } from '../render/character.js';
 import { areaAt } from '../render/world.js';
 import { createBar } from '../render/bars.js';
 import * as R from '../core/rules.js';
-import { executeMove, meleeSwing, fireProjectile, dealHit, hostilesOf, autoFireAt, inSmoke } from './combat.js';
+import { executeMove, meleeSwing, fireProjectile, dealHit, hostilesOf, autoFireAt, inSmoke, addDeployable } from './combat.js';
 import { isSuper } from '../core/rules.js';
 
 const ACTION_BLOCKS_MOVE = { transform: true, formChange: true, evolve: true, absorb: true };
@@ -132,6 +132,15 @@ export function createFighter(W, cfg) {
       return true;
     }
     const dropOld = (old) => old && W.items.drop(old, f.pos.x + Math.sin(f.facing + 2) * 1.2, f.pos.z + Math.cos(f.facing + 2) * 1.2);
+    if (item.type === 'ammo') { // 弾の箱：持っている射撃武器を満タンに
+      const guns = f.weapons.filter(w => w?.kind === 'ranged' && w.ammo < (w.ammoMax ?? w.ammo));
+      if (!guns.length) { W.tell(f, '弾を足せる射撃武器を持っていない'); return false; }
+      for (const w of guns) w.ammo = w.ammoMax;
+      W.tell(f, `弾を補充した（${guns.map(w => w.name).join('・')}）`);
+      return true;
+    }
+    const same = item.kind === 'throw' && f.weapons.find(w => w?.kind === 'throw' && w.id === item.id && w.grade === item.grade);
+    if (same) { same.count += item.count; W.tell(f, `${item.name} ×${same.count}`); return true; } // 同じ投げる武器はまとめる
     if (item.type === 'weapon' || item.type === 'armament') {
       const empty = f.weapons.indexOf(null);
       if (empty >= 0) { f.weapons[empty] = item; f.wIdx = empty; }
@@ -252,6 +261,19 @@ export function createFighter(W, cfg) {
   }
 
   function die(by) {
+    // 復活の御守り：生身で倒されたとき1回だけ起き上がる
+    const charm = f.mode === 'human' ? f.supports.find(s => s.passive && s.reviveHp) : null;
+    if (charm) {
+      f.supports.splice(f.supports.indexOf(charm), 1);
+      f.sIdx = Math.min(f.sIdx, Math.max(0, f.supports.length - 1));
+      f.hp = charm.reviveHp;
+      f.invulnUntil = W.time + 1.5;
+      f.burnUntil = 0;
+      W.effects.pillar(f.pos.x, f.pos.y, f.pos.z, 0xffd54f);
+      W.effects.ring(f.pos.x, f.pos.z, 2.5, 0xffd54f);
+      W.tell(f, `${charm.name}が身代わりになった！ HP${charm.reviveHp}で復活`);
+      return;
+    }
     f.alive = false;
     f.mode = 'dead';
     f.timed = null;
@@ -469,24 +491,13 @@ export function createFighter(W, cfg) {
     }
     if (w && (w.kind === 'melee' || w.type === 'armament')) {
       const g = data.items.grades[w.grade]?.mult ?? 1;
-      meleeSwing(W, f, { damage: w.damage * g * f.attackMult(), range: w.range, angle: w.angle, knock: w.knock ?? 2, color: hex(w.color ?? '#ffffff') });
-      anim('playAttack', 'swing');
+      meleeSwing(W, f, { ...elementHit(w), damage: w.damage * g * f.attackMult(), range: w.range, angle: w.angle, knock: w.knock ?? 2, color: hex(w.color ?? '#ffffff') });
+      anim('playAttack', w.id === 'dual_blades' ? (f.combo++ % 2 ? 'punchL' : 'swing') : 'swing'); // 双剣は左右の連撃
       f.cd.attack = w.cooldown;
       return;
     }
-    if (w && w.kind === 'ranged') {
-      const g = data.items.grades[w.grade]?.mult ?? 1;
-      const pellets = w.pellets ?? 1;
-      for (let i = 0; i < pellets; i++) {
-        const off = pellets > 1 ? ((i / (pellets - 1)) - 0.5) * (w.spread * Math.PI / 180) : 0;
-        fireProjectile(W, f, { damage: w.damage * g * f.attackMult(), speed: w.speed, range: w.range, angleOffset: off, color: 0xfff59d, size: 0.15 });
-      }
-      anim('playAttack', 'punchR');
-      f.cd.attack = w.cooldown;
-      w.ammo--;
-      if (w.ammo <= 0) { f.weapons[f.wIdx] = null; W.tell(f, `${w.name} の弾切れ`); }
-      return;
-    }
+    if (w && w.kind === 'ranged' && w.ammo > 0) { fireWeapon(w, 1); return; }
+    if (w && w.kind === 'throw' && w.count > 0) { throwWeapon(w); return; }
     if (f.mode === 'rider') { // フォームの武器
       meleeSwing(W, f, { damage: balance.riderWeaponDamage * f.attackMult(), range: 2.8, angle: 110, knock: 2, color: hex(f.form.look.accent) });
       anim('playAttack', 'swing');
@@ -501,6 +512,69 @@ export function createFighter(W, cfg) {
     f.combo++; f.comboTimer = 0.8;
     f.cd.attack = balance.punchCooldown;
   }
+
+  // ── 武器（4-8）──
+  // エピックの属性：炎＝やけど、雷＝ときどきしびれ、氷＝遅く
+  function elementHit(w) {
+    const el = w?.element && data.items.elements?.[w.element];
+    if (!el) return {};
+    if (el.burn) return { burn: el.burn };
+    if (el.stunChance) return W.rng.next() < el.stunChance ? { stun: el.stun } : {};
+    if (el.slow) return { slow: el.slow, slowTime: el.slowTime };
+    return {};
+  }
+  const ELEMENT_COLOR = { fire: 0xff7043, thunder: 0xffee58, ice: 0x81d4fa };
+  // 射撃武器を撃つ。power：ため撃ちの割合（0〜1、ロングボウ）
+  function fireWeapon(w, power) {
+    const g = data.items.grades[w.grade]?.mult ?? 1;
+    const pellets = w.pellets ?? 1;
+    let dmg = (w.charge ? (w.minDamage ?? 0) + ((w.damage - (w.minDamage ?? 0)) * power) : w.damage) * g * f.attackMult();
+    if (w.maxDamage) dmg = Math.min(dmg, w.maxDamage / pellets); // 散弾は全部当たっても maxDamage まで
+    const color = ELEMENT_COLOR[w.element] ?? (w.explode ? 0xff8a65 : 0xfff59d);
+    for (let i = 0; i < pellets; i++) {
+      const off = pellets > 1 ? ((i / (pellets - 1)) - 0.5) * (w.spread * Math.PI / 180) : 0;
+      fireProjectile(W, f, { ...elementHit(w), damage: dmg, speed: w.speed, range: w.range, angleOffset: off, color, size: w.explode ? 0.35 : w.charge ? 0.12 + 0.1 * power : 0.15, explode: w.explode, falloff: w.falloff });
+    }
+    anim('playAttack', 'punchR');
+    f.cd.attack = w.cooldown;
+    w.ammo--;
+    if (w.ammo <= 0) W.tell(f, w.ammoRegen ? `${w.name} の弾切れ（少しずつ戻る）` : `${w.name} の弾切れ（弾の箱で補充）`);
+  }
+  // 投げる武器：count 個の消耗品。なくなったら手から消える
+  // 山なりに投げる物は、前（25度以内）にいる相手の所に落ちる。いなければ range いっぱいまで
+  function throwRange(w) {
+    if (!w.gravity) return w.range;
+    let best = w.range;
+    for (const t of hostilesOf(W, f)) {
+      if (!t.isFighter && !t.mobile && !t.isBoss) continue;
+      const dx = t.pos.x - f.pos.x, dz = t.pos.z - f.pos.z, d = Math.hypot(dx, dz);
+      if (d < 2 || d > best) continue;
+      if ((dx * Math.sin(f.facing) + dz * Math.cos(f.facing)) / d > Math.cos(25 * Math.PI / 180)) best = d;
+    }
+    return best;
+  }
+  function throwWeapon(w) {
+    const g = data.items.grades[w.grade]?.mult ?? 1;
+    fireProjectile(W, f, {
+      ...elementHit(w), damage: w.damage * g * f.attackMult(), speed: w.speed, range: throwRange(w), gravity: w.gravity, fuse: w.fuse,
+      explode: w.explode, sticky: w.sticky, blindRadius: w.blindRadius, blind: w.blind,
+      color: w.id === 'flashbang' ? 0xffffff : w.id === 'throwing_knife' ? 0xcfd8dc : 0x558b2f, size: w.id === 'throwing_knife' ? 0.14 : 0.25
+    });
+    anim('playAttack', 'punchR');
+    f.cd.attack = w.cooldown;
+    w.count--;
+    if (w.count <= 0) { f.weapons[f.weapons.indexOf(w)] = null; W.tell(f, `${w.name} を使い切った`); }
+  }
+  // 射撃武器の弾が少しずつ戻る（ammoRegen 発／秒）
+  function regenAmmo(dt) {
+    for (const w of f.weapons) {
+      if (!w?.ammoRegen || w.ammo >= (w.ammoMax ?? w.ammo)) continue;
+      w.regenT = (w.regenT ?? 0) + dt * w.ammoRegen;
+      if (w.regenT >= 1) { w.regenT -= 1; w.ammo++; }
+    }
+  }
+  f.chargeRatio = () => { const w = f.weapon(); return w?.charge && f.chargeT > 0 ? Math.min(1, f.chargeT / w.charge) : 0; };
+  f.radarRange = () => f.buffs.reduce((m, b) => (b.until > W.time && b.radar ? Math.max(m, b.radar) : m), 0);
 
   function useMove(id, cdKey, opts = {}) {
     const base = data.moveById[id];
@@ -539,6 +613,7 @@ export function createFighter(W, cfg) {
     }
     R.addGauge(f, balance, balance.finisherGauge.perSecond * dt);
     updateTrait(dt);
+    regenAmmo(dt);
     if (f.timed && W.time >= f.timed.until) endTimed();
     f.comboTimer -= dt; if (f.comboTimer <= 0) f.combo = 0;
 
@@ -599,7 +674,14 @@ export function createFighter(W, cfg) {
       const busy = !!f.action;
 
       // 左クリック
-      if (ctrl.attack && f.cd.attack <= 0 && !busy) { aim(); basicAttack(); }
+      const bow = isRider && f.weapon()?.charge && f.weapon().ammo > 0 ? f.weapon() : null;
+      if (bow) { // ロングボウ：押している間ためて、離すと撃つ
+        if (ctrl.attack && f.cd.attack <= 0 && !busy) { aim(); f.chargeT = (f.chargeT ?? 0) + dt; }
+        else if (f.chargeT > 0) { aim(); breakStealth(); fireWeapon(bow, Math.min(1, f.chargeT / bow.charge)); f.chargeT = 0; }
+      } else {
+        f.chargeT = 0;
+        if (ctrl.attack && f.cd.attack <= 0 && !busy) { aim(); basicAttack(); }
+      }
 
       if (!busy && f.transformed()) {
         const skills = f.skillIds();
@@ -648,7 +730,8 @@ export function createFighter(W, cfg) {
       else if (isRider && ctrl.pickup && !busy) pickupOrRescue();
       if (ctrl.useSupport && !busy && f.supports.length) {
         const it = f.supports[f.sIdx];
-        f.action = { type: 'support', t: 0, dur: it.useTime ?? 0.5, item: it };
+        if (it.passive) W.tell(f, `${it.name}は持っているだけで効く`);
+        else f.action = { type: 'support', t: 0, dur: it.useTime ?? 0.5, item: it };
       }
     }
     if (!isRider && !stunned && !f.forced && (!f.action || f.action.type === 'absorb')) updateAbsorb(dt, ctrl.absorbHold);
@@ -704,6 +787,9 @@ export function createFighter(W, cfg) {
     if (it.shield) f.shield = Math.min(100, f.shield + it.shield);
     if (it.speedMult) f.buffs.push({ until: W.time + it.duration, mult: { speed: it.speedMult }, keepOnDetransform: true });
     if (it.gauge) R.addGauge(f, balance, it.gauge);
+    if (it.smoke) addDeployable(W, f, { deploy: 'smoke', radius: it.smoke.radius, life: it.smoke.life }, f.pos.x, f.pos.z, 0, 0xb0bec5);
+    if (it.reveal) { f.buffs.push({ until: W.time + it.reveal, radar: it.radius ?? 40, keepOnDetransform: true }); W.tell(f, `${it.radius ?? 40}m以内の相手がミニマップに出る（${it.reveal}秒）`); }
+    if (it.resetCooldowns) { for (const k of ['s0', 's1', 's2', 'special']) f.cd[k] = 0; W.tell(f, '技がすぐ使えるようになった！'); }
     W.effects.ring(f.pos.x, f.pos.z, 1.6, 0x69f0ae);
   }
 

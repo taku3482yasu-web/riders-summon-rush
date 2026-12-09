@@ -66,6 +66,8 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
     g.weapon = () => g.weapons[g.wIdx];
     g.timedLeft = () => g.tl ?? 0; // 究極・完全体の残り秒数（自分だけ届く）
     g.hasBuff = (k) => (k === 'reveal' && g.reveal) || (k === 'stealth' && !!(g.flags & FLAG.stealth));
+    g.chargeRatio = () => g.charge ?? 0;
+    g.radarRange = () => g.radar ?? 0;
     g.flags = 0; g.blindLeft = 0;
     g.isBlind = () => g.blindLeft > 0;
     g.radarMult = () => (g.mode === 'kaijin' ? R.tribeSightMult(kaijin, V.weather, balance) : 1);
@@ -259,6 +261,7 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
       me.action = m.ac ? { type: m.ac[0], t: m.ac[1], dur: m.ac[2] } : null;
       [me.cd.s0, me.cd.s1, me.cd.s2, me.cd.special, me.cd.transform, me.cd.formChange] = m.cd;
       me.absorbSkill = m.as; me.reveal = !!m.rv; me.blindLeft = m.bl ?? 0;
+      me.charge = m.ch ?? 0; me.radar = m.rd ?? 0;
       me.tl = m.tl ?? 0; me.heldSuper = m.hs ? data.items.super : null;
       [me.stats.kills, me.stats.rescued, me.stats.absorbed] = m.st;
     }
@@ -279,6 +282,7 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
       else if (type === 'n') hud.notice(a[0]);
       else if (type === 'sky') setBossSky(scene, !!a[0], balance.boss?.skyColor ?? '#b71c1c');
       else if (type === 'bw') V.bossWarn = a.length ? { x: a[0], z: a[1], name: a[2] } : null;
+      else if (type === 'dw') V.dropWarn = a.length ? { x: a[0], z: a[1] } : null;
       else if (type === 'bb') { if (breakBox(stage, a[0])) hud.redrawMap?.(); }
       else if (type === 'seal') sealReady[a[0]] = V.time + a[1];
       else if (type === 'fd') hud.feed(a[0]);

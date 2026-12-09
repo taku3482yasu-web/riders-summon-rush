@@ -16,6 +16,9 @@ function moveRange(m) {
   return MELEE_SHAPES[m.shape] ?? 4;
 }
 
+// 弾のない射撃武器
+const empty = (w) => w?.kind === 'ranged' && !(w.ammo > 0);
+
 export function createBot(W, f) {
   const cfg = W.balance.bot[f.difficulty] ?? W.balance.bot.normal;
   const b = {
@@ -102,7 +105,8 @@ export function createBot(W, f) {
     if (f.kind === 'kaijin') return f.step < 3 || !f.absorbSkill;
     if (it.type === 'capsule') return it.riderId === f.rider.id && f.capsules.length < 3;
     if (it.type === 'armament') return it.riderId === f.rider.id;
-    if (it.type === 'weapon') return f.weapons.includes(null);
+    if (it.type === 'weapon') return f.weapons.includes(null) || (it.kind === 'throw' && f.weapons.some(w => w?.id === it.id && w.grade === it.grade));
+    if (it.type === 'ammo') return f.weapons.some(w => w?.kind === 'ranged' && w.ammo < (w.ammoMax ?? 0));
     if (it.type === 'support') return f.supports.length < 3;
     return false;
   }
@@ -174,7 +178,7 @@ export function createBot(W, f) {
         else if (own >= 0 && !canUseCapsule(f.rider.id, f.capsules[f.cIdx])) c.capsuleSelect = own;
         const arm = f.weapons.findIndex(w => isArmamentFor(f.rider.id, w));
         if (arm >= 0 && arm !== f.wIdx) c.weaponNext = true;
-        else if (!f.weapon() && f.weapons.some(Boolean)) c.weaponNext = true;
+        else if ((!f.weapon() || empty(f.weapon())) && f.weapons.some(w => w && !empty(w))) c.weaponNext = true; // 弾切れなら持ち替える
       }
       const healIdx = f.supports.findIndex(s => s.heal || s.shield);
       if (healthRatio() < 0.45 && healIdx >= 0) { if (healIdx !== f.sIdx) c.cycleSupport = true; else c.useSupport = true; }
@@ -202,7 +206,7 @@ export function createBot(W, f) {
       const aimErr = cfg.aimError + (f.isBlind?.() ? (W.balance.status?.blindAimError ?? 0.8) : 0); // 目くらましで狙いがずれる
       c.faceYaw = yaw + (Math.random() - 0.5) * aimErr;
       c.lockFace = d < 16;
-      const ranged = f.weapon()?.kind === 'ranged';
+      const ranged = (f.weapon()?.kind === 'ranged' || f.weapon()?.kind === 'throw') && !empty(f.weapon());
       const want = ranged ? 9 : 1.6 + (t.radius ?? 0.5);
       const weak = f.mode === 'human' && t.isFighter && t.transformed?.() && !f.capsules.some(x => canUseCapsule(f.rider?.id, x));
       const low = t.isFighter && healthRatio() < (f.mode === 'kaijin' ? pace.retreatHealthKaijin ?? 0 : pace.retreatHealth ?? 0.25);
@@ -214,7 +218,10 @@ export function createBot(W, f) {
         if (b.strafeT <= 0) { b.strafeT = 0.8 + Math.random(); b.strafe *= -1; }
         mx = dz * b.strafe * 0.6; mz = -dx * b.strafe * 0.6;
       }
-      if (!weak && !low && d < (ranged ? 24 : want + 1.2) && (d < 6 || sees(t))) c.attack = true;
+      const reach = f.weapon()?.kind === 'throw' ? Math.min(18, f.weapon().range) : 24;
+      if (!weak && !low && d < (ranged ? reach : want + 1.2) && (d < 6 || sees(t))) c.attack = true;
+      const w = f.weapon(); // ロングボウはためきったら離す
+      if (c.attack && w?.charge && (f.chargeT ?? 0) >= w.charge) c.attack = false;
       if (b.wantSkill >= 0) { c.skill[b.wantSkill] = true; b.wantSkill = -1; }
       if (b.wantSpecial) { c.special = true; b.wantSpecial = false; }
       if (b.wantFinisher) { c.finisher = true; b.wantFinisher = false; }

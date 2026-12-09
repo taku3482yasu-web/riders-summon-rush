@@ -81,7 +81,7 @@ export function packShared(W) {
       return a;
     }),
     c: W.citizens.list.map(c => [c.id, r2(c.pos.x), r2(c.pos.z), r2(c.facing), c.danger ? 1 : 0]),
-    p: W.combat.projectiles.map(p => [p.id, r2(p.x), r2(p.y), r2(p.z), r1(p.vx), r1(p.vy), r1(p.vz), p.gravity ? 1 : 0, p.color, p.size]),
+    p: W.combat.projectiles.map(p => [p.id, r2(p.x), r2(p.y), r2(p.z), r1(p.vx), r1(p.vy), r1(p.vz), p.gravity && !p.rest && !p.stuck ? 1 : 0, p.color, p.size]),
     d: W.combat.deployables.map(d => [d.id, DEPLOY_CODE[d.kind] ?? 0, r2(d.pos.x), r2(d.pos.y), r2(d.pos.z), r2(d.facing), d.color, r1(d.size ?? 1)]),
     z: z ? [r2(z.center.x), r2(z.center.z), r1(z.radius), z.next ? z.next.radius : -1, z.next ? z.next.at : -1] : null,
     a: W.fighters.filter(f => f.alive).length
@@ -107,7 +107,8 @@ export function packPrivate(f, W) {
     cd: [f.cd.s0, f.cd.s1, f.cd.s2, f.cd.special, f.cd.transform, f.cd.formChange].map(r1),
     as: f.absorbSkill, rv: f.hasBuff('reveal') ? 1 : 0,
     bl: r1(Math.max(0, f.blindUntil - W.time)), // 目くらましの残り秒数
-    tl: r1(f.timedLeft?.() ?? 0), hs: f.heldSuper ? 1 : 0, // 究極・完全体の残り秒数、怪人がスーパーアイテムを持っているか
+    tl: r1(f.timedLeft?.() ?? 0), hs: f.heldSuper ? 1 : 0,
+    ch: r2(f.chargeRatio?.() ?? 0), rd: f.radarRange?.() ?? 0, // ロングボウのため・レーダーの範囲 // 究極・完全体の残り秒数、怪人がスーパーアイテムを持っているか
     st: [f.stats.kills, f.stats.rescued, f.stats.absorbed]
   };
 }

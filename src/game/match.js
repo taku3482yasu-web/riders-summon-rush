@@ -13,6 +13,7 @@ import { createBot } from './bot.js';
 import { createBosses } from './boss.js';
 import { createGimmicks } from './gimmicks.js';
 import { createWeather } from './weather.js';
+import { createSupply } from './supply.js';
 import { inRect } from '../render/world.js';
 import { insideAnyBox } from '../core/physics.js';
 import { capsuleForms } from '../core/rules.js';
@@ -108,6 +109,8 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
   const gimmicks = createGimmicks(W);
   W.gimmicks = gimmicks;
   const weatherFx = createWeather(W);
+  const supply = createSupply(W);
+  W.supply = supply;
   W.setSky = (on) => { setBossSky(scene, on, balance.boss?.skyColor ?? '#b71c1c'); W.netSky?.(on); };
   hud.setStage(stage);
 
@@ -183,6 +186,7 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
     }
     W.items.spawnInitial(W.rng);
     gimmicks.spawnAll();
+    supply.setup();
     W.citizens.spawn(W.rng, balance.citizens);
     enemies.spawnGates();
     enemies.spawnBoxes(W.rng, data.items.spawn.itemBoxes);
@@ -192,7 +196,7 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
   } else {
     setupTraining();
     gimmicks.spawnAll();
-    hud.notice('トレーニング：T ダミー / Y アイテム補充 / H ゲージ満タン / J スーパーアイテム / B ボス');
+    hud.notice('トレーニング：T ダミー / Y アイテム補充 / U 補給投下 / H ゲージ満タン / J スーパーアイテム / B ボス');
   }
 
   // ── トレーニングの準備 ──
@@ -206,11 +210,17 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
       const other = data.riders.find(x => x.id !== r.id);
       items.push(W.items.makeCapsule(other, other.forms[0]));
     }
-    for (const w of data.items.weapons) if (w.kind !== 'throw') items.push(W.items.makeWeapon(w, w.grades?.includes('rare') ? 'rare' : (w.grades?.[0] ?? 'rare'))); // 投げる武器は 4-8 で
-    for (const s of data.items.supports) items.push(W.items.makeSupport(s));
+    // 武器12種（出る中でいちばん上のグレード。エピックは属性つき）、属性3つ、サポート9種、弾の箱
+    for (const w of data.items.weapons) items.push(W.items.makeWeapon(w, w.grades?.at(-1) ?? 'rare', 'fire'));
+    for (const el of Object.keys(data.items.elements ?? {})) items.push(W.items.makeWeapon(data.items.weapons[0], 'epic', el));
+    for (const s of data.items.supports) items.push(W.items.makeSupport(s, s.grades?.at(-1) ?? s.grade));
+    items.push(W.items.makeAmmo());
+    // 2重の輪に並べる
+    const inner = Math.ceil(items.length / 2);
     items.forEach((it, i) => {
-      const a = (i / items.length) * Math.PI * 2;
-      W.items.drop(it, sx + Math.sin(a) * 7, sz + Math.cos(a) * 7);
+      const ring = i < inner ? 0 : 1, k = ring ? i - inner : i, n = ring ? items.length - inner : inner;
+      const a = (k / n) * Math.PI * 2 + ring * 0.2, r = 7 + ring * 3.5;
+      W.items.drop(it, sx + Math.sin(a) * r, sz + Math.cos(a) * r);
     });
   }
   function setupTraining() {
@@ -305,6 +315,7 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
         });
       }
       if (input.wasPressed('KeyY')) { trainingItems(); hud.notice('アイテムを補充した'); }
+      if (input.wasPressed('KeyU')) { supply.dropNow(player.pos.x + Math.sin(player.facing) * 6, player.pos.z + Math.cos(player.facing) * 6); }
       if (input.wasPressed('KeyH')) {
         player.gauge = balance.finisherGauge.max;
         if (player.kind === 'kaijin') player.evolve += 100;
@@ -340,6 +351,7 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
     bosses.update(dt);
     gimmicks.update(dt);
     weatherFx.update(dt);
+    supply.update(dt);
     enemies.update(dt);
     W.citizens.update(dt);
     W.items.update(dt);

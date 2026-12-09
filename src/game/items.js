@@ -21,8 +21,24 @@ export function createItems(W) {
     const form = rider.forms.find(x => x.tier === 'enhanced');
     return { type: 'armament', riderId: rider.id, formId: form.id, name: form.weapon, grade: 'epic', kind: 'melee', color: form.look.accent, ...data.items.armament };
   };
-  const makeWeapon = (def, grade = 'normal') => ({ ...def, type: 'weapon', grade, color: grades[grade].color });
-  const makeSupport = (def) => ({ ...def, type: 'support' });
+  // 武器：エピックには属性（炎・雷・氷）を1つ。弾数・投げる数は持ち物ごとに数える
+  const elementIds = Object.keys(data.items.elements ?? {});
+  const makeWeapon = (def, grade = 'normal', element = null) => {
+    const w = { ...def, type: 'weapon', grade, color: grades[grade].color };
+    if (grade === 'epic' && elementIds.length) {
+      w.element = element ?? (W.rng ? W.rng.pick(elementIds) : elementIds[Math.floor(Math.random() * elementIds.length)]);
+      w.name = `${data.items.elements[w.element].name}の${def.name}`;
+    }
+    if (def.ammo !== undefined) w.ammoMax = def.ammo;
+    return w;
+  };
+  // サポート：レアのシールドチップは量が多い
+  const makeSupport = (def, grade = def.grade ?? 'normal') => {
+    const s = { ...def, type: 'support', grade };
+    if (grade === 'rare' && def.rareShield) { s.shield = def.rareShield; s.name = `${def.name}＋`; }
+    return s;
+  };
+  const makeAmmo = () => ({ ...data.items.ammoBox, type: 'ammo', grade: 'normal' });
   // エピックのアイテム（ボスを倒したときに周りに出る）：エピックの武器・装着武器・エピックのサポート
   function randomEpic(rng) {
     const r = rng.next();
@@ -32,45 +48,56 @@ export function createItems(W) {
       return makeArmament(data.riderById[rng.pick(riders)]);
     }
     if (r < 0.45 && epicSup.length) return makeSupport(rng.pick(epicSup));
-    const ws = data.items.weapons.filter(w => w.kind !== 'throw' && (w.grades ?? ['epic']).includes('epic'));
+    const ws = data.items.weapons.filter(w => (w.grades ?? ['epic']).includes('epic'));
     return makeWeapon(rng.pick(ws), 'epic');
   }
   // スーパーアイテム（ボスを倒したときだけ出る。ライダーは究極形態、怪人は完全体）
   const makeSuper = () => ({ ...data.items.super, type: 'super', grade: 'super' });
 
-  function pickGrade(rng, better) {
+  function pickGrade(rng, better, epicBias = 1) {
     const r = rng.next();
-    if (better) return r < 0.35 ? 'epic' : 'rare';
-    return r < 0.05 ? 'epic' : r < 0.3 ? 'rare' : 'normal';
+    if (better) return r < 0.35 * epicBias ? 'epic' : 'rare';
+    return r < 0.05 * epicBias ? 'epic' : r < 0.3 ? 'rare' : 'normal';
   }
+  // 重みつきで1つ選ぶ
+  const weighted = (rng, list, w) => {
+    let r = rng.next() * list.reduce((s, x) => s + w(x), 0);
+    for (const x of list) { r -= w(x); if (r <= 0) return x; }
+    return list[list.length - 1];
+  };
   function pickRider(rng) {
     const present = W.ridersInMatch ?? [];
     if (present.length && rng.next() < 0.7) return data.riderById[rng.pick(present)];
     return rng.pick(data.riders);
   }
-  // 出現テーブルから1つ
-  function randomItem(rng, { better = false } = {}) {
-    const table = data.items.spawn.table;
-    let r = rng.next() * table.reduce((s, t) => s + t.weight, 0);
-    let what = table[0].what;
-    for (const t of table) { r -= t.weight; if (r <= 0) { what = t.what; break; } }
-    if (what === 'throw') what = 'weapon'; // 投げる武器は 4-8 で対応。それまではふつうの武器にする
-    if (what === 'ammo') what = 'support';
-    if (better && what === 'support') what = rng.next() < 0.5 ? 'weapon' : 'capsule_rare';
+  // 出現テーブルから1つ。bias：エリアの出やすさ（area.lootBias。テーブルの what ごとの倍率、
+  // armament は装着武器の重み、ranged は射撃武器、epic はエピックの出やすさ）
+  function randomItem(rng, { better = false, bias = {} } = {}) {
+    const table = [...data.items.spawn.table];
+    if (bias.armament) table.push({ what: 'armament', weight: 3 * bias.armament });
+    let what = weighted(rng, table, t => t.weight * (bias[t.what] ?? 1)).what;
+    if (better && (what === 'support' || what === 'ammo')) what = rng.next() < 0.5 ? 'weapon' : 'capsule_rare';
+    if (what === 'ammo') return makeAmmo();
+    if (what === 'armament') return makeArmament(pickRider(rng));
     if (what === 'capsule_normal' || what === 'capsule_rare') {
       const rider = pickRider(rng);
       const forms = capsuleForms(data.items, rider, what === 'capsule_rare' ? 'rare' : 'normal');
       return makeCapsule(rider, rng.pick(forms));
     }
-    if (what === 'weapon') {
-      const def = rng.pick(data.items.weapons.filter(w => w.kind !== 'throw'));
+    if (what === 'weapon' || what === 'throw') {
+      const pool = data.items.weapons.filter(w => (w.kind === 'throw') === (what === 'throw'));
+      const def = weighted(rng, pool, w => (w.kind === 'ranged' ? bias.ranged ?? 1 : 1));
       const allowed = def.grades ?? ['normal', 'rare', 'epic'];
-      let grade = pickGrade(rng, better);
+      let grade = pickGrade(rng, better, bias.epic ?? 1);
       if (!allowed.includes(grade)) grade = better ? allowed[allowed.length - 1] : allowed[0];
       return makeWeapon(def, grade);
     }
+    // サポート：エピック（クールダウン缶・御守り）は少なめ
     const sup = data.items.supports;
-    return makeSupport(better ? rng.pick(sup.filter(s => s.grade === 'rare')) : rng.pick(sup));
+    if (better) return makeSupport(rng.pick(sup.filter(s => s.grade === 'rare')));
+    const def = weighted(rng, sup, s => (s.grade === 'epic' ? 0.15 * (bias.epic ?? 1) : s.grade === 'rare' ? 0.5 : 1));
+    const g = def.grades?.includes('rare') && rng.next() < 0.3 ? 'rare' : def.grade;
+    return makeSupport(def, g);
   }
 
   // ── 見た目 ──
@@ -104,8 +131,21 @@ export function createItems(W) {
     } else if (item.type === 'weapon') {
       const m = item.kind === 'ranged'
         ? new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.25, 0.8), toon(0x546e7a))
-        : new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.0, 0.14), toon(0xb0bec5));
+        : item.kind === 'throw'
+          ? new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), toon(item.id === 'flashbang' ? 0xeeeeee : item.id === 'throwing_knife' ? 0xb0bec5 : 0x33691e))
+          : new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.0, 0.14), toon(0xb0bec5));
       inner.add(m);
+      if (item.element) { // 属性の色の玉
+        const ec = { fire: 0xff5722, thunder: 0xffeb3b, ice: 0x4fc3f7 }[item.element] ?? 0xffffff;
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshBasicMaterial({ color: ec }));
+        orb.position.y = 0.6;
+        inner.add(orb);
+      }
+    } else if (item.type === 'ammo') {
+      inner.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.4, 0.4), toon(0x8d6e63)));
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.08, 0.42), toon(0xffca28));
+      lid.position.y = 0.22;
+      inner.add(lid);
     } else {
       const m = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), toon(item.heal ? 0x66bb6a : item.shield ? 0x42a5f5 : item.gauge ? 0xffa000 : 0x26c6da));
       inner.add(m);
@@ -160,7 +200,7 @@ export function createItems(W) {
     for (const a of W.stage.areaRects) {
       for (let i = 0; i < data.items.spawn.perArea; i++) {
         const p = freeSpot(rng, a.x0 + 4, a.z0 + 4, a.x1 - 4, a.z1 - 4);
-        drop(randomItem(rng), p.x, p.z);
+        drop(randomItem(rng, { bias: a.lootBias ?? {} }), p.x, p.z);
       }
     }
   }
@@ -175,5 +215,5 @@ export function createItems(W) {
 
   function clear() { for (const gi of [...list]) take(gi); }
 
-  return { list, makeCapsule, makeArmament, makeWeapon, makeSupport, makeSuper, randomEpic, randomItem, drop, take, nearest, freeSpot, spawnInitial, update, clear };
+  return { list, makeCapsule, makeArmament, makeWeapon, makeSupport, makeSuper, makeAmmo, randomEpic, randomItem, drop, take, nearest, freeSpot, spawnInitial, update, clear };
 }

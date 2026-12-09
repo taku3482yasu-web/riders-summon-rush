@@ -44,6 +44,7 @@ export function createHostNet({ room, net, humans }) {
       W.netBossWarn = (w) => all(w ? ['bw', Math.round(w.x), Math.round(w.z), w.name] : ['bw']); // ボスの出る場所
       W.netBreak = (idx) => all(['bb', idx]);                                        // 壊れた建物
       W.netSeal = (id, cooldown) => all(['seal', id, cooldown]);                      // 封印装置を使った
+      W.netDropWarn = (w) => all(['dw', ...(w ? [w.x, w.z] : [])]);                   // 補給投下の場所
       W.netTell = (f, text) => toFighter(f, ['n', text]);
       W.netAnnounce = (text) => all(['n', text]);
       W.netFeed = (text) => all(['fd', text]);
