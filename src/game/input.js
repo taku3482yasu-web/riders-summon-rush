@@ -4,18 +4,18 @@
 export function createInput(canvas) {
   const keys = new Set();
   const pressed = new Set(); // このフレームで押されたキー
-  const state = { mouseDX: 0, mouseDY: 0, attack: false, locked: false, fallback: false, active: false };
+  const state = { mouseDX: 0, mouseDY: 0, attack: false, attackHeld: false, wheel: 0, locked: false, fallback: false, active: false };
 
   const setActive = (v) => { state.active = v; state.onActiveChange?.(v); };
 
   addEventListener('keydown', (e) => {
     if (!keys.has(e.code)) pressed.add(e.code);
     keys.add(e.code);
-    if (['Space', 'Tab'].includes(e.code)) e.preventDefault();
+    if (['Space', 'Tab'].includes(e.code) && state.active) e.preventDefault();
     if (e.code === 'Escape' && state.fallback && state.active) setActive(false);
   });
   addEventListener('keyup', (e) => keys.delete(e.code));
-  addEventListener('blur', () => keys.clear());
+  addEventListener('blur', () => { keys.clear(); state.attackHeld = false; });
 
   addEventListener('mousemove', (e) => {
     const look = state.locked || (state.fallback && state.active && (e.buttons & 2));
@@ -25,8 +25,10 @@ export function createInput(canvas) {
   });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   addEventListener('mousedown', (e) => {
-    if (state.active && e.button === 0) state.attack = true;
+    if (state.active && e.button === 0) { state.attack = true; state.attackHeld = true; }
   });
+  addEventListener('mouseup', (e) => { if (e.button === 0) state.attackHeld = false; });
+  addEventListener('wheel', (e) => { if (state.active) state.wheel += Math.sign(e.deltaY); }, { passive: true });
   document.addEventListener('pointerlockchange', () => {
     state.locked = document.pointerLockElement === canvas;
     if (state.locked) { state.fallback = false; setActive(true); }
@@ -50,6 +52,6 @@ export function createInput(canvas) {
     wasPressed: (code) => pressed.has(code),
     start,
     // 1フレームの最後に呼ぶ
-    endFrame() { pressed.clear(); state.mouseDX = 0; state.mouseDY = 0; state.attack = false; }
+    endFrame() { pressed.clear(); state.mouseDX = 0; state.mouseDY = 0; state.attack = false; state.wheel = 0; }
   };
 }

@@ -1,143 +1,86 @@
-// プレイヤーの移動・ジャンプ・カメラ・攻撃
+// プレイヤーのキー入力 → ctrl に変換、カメラ（三人称・一人称・観戦）
 import * as THREE from 'three';
-import { groundHeightAt, resolveWalls, clampToMap } from '../core/physics.js';
-import { createCharacter } from '../render/character.js';
 
-export function createPlayer({ scene, camera, input, stage, balance, spawn }) {
-  const model = createCharacter({ body: 0xe53935, accent: 0xffd54f });
-  scene.add(model.root);
-
-  const p = {
-    pos: new THREE.Vector3(spawn.x, 0, spawn.z),
-    velY: 0,
-    onGround: true,
-    facing: Math.PI,          // 体の向き（ラジアン）
-    yaw: Math.PI, pitch: 0.25, // カメラの向き
-    hp: balance.humanHp, maxHp: balance.humanHp,
-    gauge: 0,
-    firstPerson: false,
-    attackCooldown: 0,
-    combo: 0, comboTimer: 0,
-    dead: false, respawnTimer: 0,
-    speedNow: 0
-  };
-
+export function createPlayerController({ camera, input, balance }) {
+  const s = { yaw: Math.PI, pitch: 0.25, firstPerson: false, lastF: -9, clock: 0 };
   const camTarget = new THREE.Vector3();
   const camPos = new THREE.Vector3();
 
-  function update(dt, onAttack) {
-    if (p.dead) {
-      p.respawnTimer -= dt;
-      model.root.visible = false;
-      if (p.respawnTimer <= 0) respawn();
-      updateCamera(dt);
-      return;
-    }
+  function control(dt, f) {
+    s.clock += dt;
+    s.yaw -= input.state.mouseDX * 0.0025;
+    s.pitch = Math.max(-0.9, Math.min(1.1, s.pitch + input.state.mouseDY * 0.0022));
+    if (input.wasPressed('KeyV')) s.firstPerson = !s.firstPerson;
 
-    // カメラの向き（マウス）
-    p.yaw -= input.state.mouseDX * 0.0025;
-    p.pitch = Math.max(-0.9, Math.min(1.1, p.pitch + input.state.mouseDY * 0.0022));
-    if (input.wasPressed('KeyV')) p.firstPerson = !p.firstPerson;
-
-    // 移動（カメラの向きを基準にする）
     let mx = 0, mz = 0;
     if (input.down('KeyW')) mz += 1;
     if (input.down('KeyS')) mz -= 1;
     if (input.down('KeyA')) mx += 1;
     if (input.down('KeyD')) mx -= 1;
-    const moving = mx !== 0 || mz !== 0;
-    const dash = input.down('ShiftLeft') || input.down('ShiftRight');
-    const speed = balance.moveSpeed * (dash ? balance.dashMultiplier : 1);
-    if (moving) {
-      const len = Math.hypot(mx, mz);
-      mx /= len; mz /= len;
-      const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
-      const dx = (mz * sin + mx * cos) * speed * dt;
-      const dz = (mz * cos - mx * sin) * speed * dt;
-      p.pos.x += dx; p.pos.z += dz;
-      const target = Math.atan2(dx, dz);
-      let diff = target - p.facing;
-      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-      p.facing += diff * Math.min(1, dt * 14);
+    const len = Math.hypot(mx, mz) || 1;
+    mx /= len; mz /= len;
+    const sin = Math.sin(s.yaw), cos = Math.cos(s.yaw);
+
+    // F：1回で変身、すばやく2回で必殺技
+    let transform = false, finisher = false;
+    if (input.wasPressed('KeyF')) {
+      if (s.clock - s.lastF < balance.finisherDoubleTap) { finisher = true; s.lastF = -9; }
+      else { transform = true; s.lastF = s.clock; }
     }
-    if (p.firstPerson) p.facing = p.yaw;
-    p.speedNow = moving ? speed : 0;
+    let capsuleSelect = -1;
+    ['Digit1', 'Digit2', 'Digit3'].forEach((k, i) => { if (input.wasPressed(k)) capsuleSelect = i; });
 
-    // 壁とマップの端
-    resolveWalls(p.pos, p.pos.y, stage.boxes);
-    clampToMap(p.pos, stage.halfW, stage.halfD);
-
-    // ジャンプと重力
-    const ground = groundHeightAt(p.pos.x, p.pos.z, p.pos.y, stage.boxes);
-    if (p.onGround && input.wasPressed('Space')) { p.velY = balance.jumpSpeed; p.onGround = false; }
-    p.velY -= balance.gravity * dt;
-    p.pos.y += p.velY * dt;
-    if (p.pos.y <= ground) { p.pos.y = ground; p.velY = 0; p.onGround = true; }
-    else if (p.pos.y > ground + 0.05) p.onGround = false;
-
-    // 攻撃：左クリックでパンチ→パンチ→キックの3段
-    p.attackCooldown -= dt;
-    p.comboTimer -= dt;
-    if (p.comboTimer <= 0) p.combo = 0;
-    if (input.state.attack && p.attackCooldown <= 0) {
-      if (!p.firstPerson && moving === false) p.facing = p.yaw; // 止まっているときはカメラの向きに攻撃
-      const kinds = ['punchR', 'punchL', 'kick'];
-      const kind = kinds[p.combo % 3];
-      model.playAttack(kind);
-      const dmg = kind === 'kick' ? balance.comboFinisherDamage : balance.punchDamage;
-      onAttack({ x: p.pos.x, z: p.pos.z, facing: p.facing, range: balance.punchRange, damage: dmg, knock: kind === 'kick' ? 4 : 1.2 });
-      p.combo++;
-      p.comboTimer = 0.8;
-      p.attackCooldown = balance.punchCooldown;
-    }
-
-    // 必殺技ゲージ（フェーズ1では見た目だけ。時間でたまる）
-    p.gauge = Math.min(100, p.gauge + balance.finisherGauge.perSecond * dt);
-
-    // モデルに反映
-    model.root.position.copy(p.pos);
-    model.root.rotation.y = p.facing;
-    model.root.visible = !p.firstPerson;
-    model.update(dt, p.speedNow, p.onGround);
-    updateCamera(dt);
+    return {
+      moveX: mz * sin + mx * cos,
+      moveZ: mz * cos - mx * sin,
+      faceYaw: s.yaw,
+      lockFace: s.firstPerson,
+      dash: input.down('ShiftLeft') || input.down('ShiftRight'),
+      jump: input.wasPressed('Space'),
+      attack: input.state.attack || input.state.attackHeld,
+      skill: [input.wasPressed('KeyQ'), input.wasPressed('KeyE'), input.wasPressed('KeyC')],
+      special: input.wasPressed('KeyX'),
+      finisher, transform,
+      formChange: input.wasPressed('KeyR'),
+      pickup: input.wasPressed('KeyG'),
+      absorbHold: input.down('KeyG'),
+      useSupport: input.wasPressed('KeyZ'),
+      cycleSupport: input.wasPressed('Digit4'),
+      weaponNext: input.state.wheel !== 0,
+      capsuleSelect
+    };
   }
 
-  function updateCamera(dt) {
-    const headY = p.pos.y + 1.55;
-    if (p.firstPerson) {
-      camera.position.set(p.pos.x, headY, p.pos.z);
-      const dir = new THREE.Vector3(Math.sin(p.yaw) * Math.cos(p.pitch), -Math.sin(p.pitch), Math.cos(p.yaw) * Math.cos(p.pitch));
+  // target：見るキャラクター（自分、または観戦中の相手）
+  function updateCamera(dt, target, mine = true) {
+    const fp = s.firstPerson && mine && target.alive;
+    if (mine && target.model) target.model.root.visible = target.alive && !fp;
+    const headY = target.pos.y + 1.55 * (target.mode === 'kaijin' ? target.stage().scale : 1);
+    if (fp) {
+      camera.position.set(target.pos.x, headY, target.pos.z);
+      const dir = new THREE.Vector3(Math.sin(s.yaw) * Math.cos(s.pitch), -Math.sin(s.pitch), Math.cos(s.yaw) * Math.cos(s.pitch));
       camera.lookAt(camera.position.clone().add(dir));
       return;
     }
-    const dist = 6;
-    camTarget.set(p.pos.x, headY, p.pos.z);
+    const dist = target.mode === 'kaijin' ? 6 + target.step : 6;
+    camTarget.set(target.pos.x, headY, target.pos.z);
     camPos.set(
-      p.pos.x - Math.sin(p.yaw) * Math.cos(p.pitch) * dist,
-      headY + Math.sin(p.pitch) * dist + 0.4,
-      p.pos.z - Math.cos(p.yaw) * Math.cos(p.pitch) * dist
+      target.pos.x - Math.sin(s.yaw) * Math.cos(s.pitch) * dist,
+      headY + Math.sin(s.pitch) * dist + 0.4,
+      target.pos.z - Math.cos(s.yaw) * Math.cos(s.pitch) * dist
     );
     camPos.y = Math.max(camPos.y, 0.4);
     camera.position.lerp(camPos, Math.min(1, dt * 12));
     camera.lookAt(camTarget);
   }
 
-  function takeDamage(amount) {
-    if (p.dead) return 0;
-    p.hp = Math.max(0, p.hp - amount);
-    p.gauge = Math.min(100, p.gauge + amount * balance.finisherGauge.taken);
-    model.playHurt();
-    if (p.hp <= 0) { p.dead = true; p.respawnTimer = balance.respawnSeconds; }
-    return amount;
+  // 観戦中もマウスで視点を回せる
+  function look() {
+    s.yaw -= input.state.mouseDX * 0.0025;
+    s.pitch = Math.max(-0.9, Math.min(1.1, s.pitch + input.state.mouseDY * 0.0022));
   }
 
-  function respawn() {
-    p.dead = false;
-    p.hp = p.maxHp;
-    p.pos.set(spawn.x, 0, spawn.z);
-    p.velY = 0;
-    model.root.visible = true;
-  }
+  function reset(yaw) { s.yaw = yaw; s.pitch = 0.25; s.lastF = -9; }
 
-  return { state: p, update, updateCamera, takeDamage, model };
+  return { state: s, control, updateCamera, look, reset };
 }

@@ -1,40 +1,46 @@
-// ゲームの中身（JSON）を読み込む。読み込めなかったときは下の初期値で動く。
+// ゲームの中身（JSON）を読み込み、書き間違いがないか確かめる
 
-const DEFAULT_BALANCE = {
-  humanHp: 100, moveSpeed: 6.0, dashMultiplier: 1.6, jumpSpeed: 8.5, gravity: 24,
-  punchDamage: 5, punchRange: 1.9, punchCooldown: 0.32, comboFinisherDamage: 9,
-  finisherGauge: { perSecond: 1, dealt: 0.3, taken: 0.2 },
-  dummyHp: 120, dummyAttackDamage: 6, dummyAttackInterval: 2.0, respawnSeconds: 3
-};
+const FILES = ['balance', 'stages', 'riders', 'moves', 'kaijin', 'items', 'enemies'];
 
-const DEFAULT_STAGES = [{
-  id: 'city', name: '市街地', width: 240, depth: 160, cell: 80, seed: 20261209,
-  spawn: { x: 0, z: 40 },
-  areas: [
-    { id: 'office', name: 'オフィス街', col: 0, row: 0, type: 'office', bossSpawn: true },
-    { id: 'shopping', name: '商店街', col: 1, row: 0, type: 'shopping', gate: true },
-    { id: 'construction', name: '工事現場', col: 2, row: 0, type: 'construction' },
-    { id: 'housing', name: '住宅地', col: 0, row: 1, type: 'housing' },
-    { id: 'station', name: '駅前広場', col: 1, row: 1, type: 'station', gate: true },
-    { id: 'river', name: '河川敷', col: 2, row: 1, type: 'river' }
-  ]
-}];
-
-async function loadJson(path, fallback) {
-  try {
-    const res = await fetch(path, { cache: 'no-store' });
-    if (!res.ok) throw new Error(res.status);
-    return await res.json();
-  } catch (e) {
-    console.warn(`[data] ${path} を読み込めなかったので初期値を使います`, e);
-    return fallback;
-  }
+async function loadJson(name) {
+  const res = await fetch(`data/${name}.json`, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`data/${name}.json を読み込めません（${res.status}）`);
+  return res.json();
 }
 
 export async function loadGameData() {
-  const [balance, stages] = await Promise.all([
-    loadJson('data/balance.json', DEFAULT_BALANCE),
-    loadJson('data/stages.json', DEFAULT_STAGES)
-  ]);
-  return { balance: { ...DEFAULT_BALANCE, ...balance }, stages };
+  const loaded = await Promise.all(FILES.map(loadJson));
+  const data = Object.fromEntries(FILES.map((n, i) => [n, loaded[i]]));
+  data.moveById = Object.fromEntries(data.moves.map(m => [m.id, m]));
+  data.riderById = Object.fromEntries(data.riders.map(r => [r.id, r]));
+  data.kaijinById = Object.fromEntries(data.kaijin.map(k => [k.id, k]));
+  data.enemyById = Object.fromEntries(data.enemies.map(e => [e.id, e]));
+  const problems = validate(data);
+  if (problems.length) console.warn('[data] 書き間違いの可能性:', problems);
+  return data;
+}
+
+// 存在しないIDを使っていないか、必殺技にキックがあるかなどを確かめる（設計書「データの形」より）
+export function validate(data) {
+  const out = [];
+  const has = (id) => !!data.moveById[id];
+  for (const r of data.riders) {
+    for (const id of [...r.skills, ...r.finishers]) if (!has(id)) out.push(`${r.id}: 技 ${id} がない`);
+    if (r.skills.length !== 8) out.push(`${r.id}: 固有技が8つではない（${r.skills.length}）`);
+    if (r.finishers.length !== 3) out.push(`${r.id}: 必殺技が3つではない`);
+    if (!r.finishers.some(id => data.moveById[id]?.kick)) out.push(`${r.id}: 必殺技にキックがない`);
+    for (const f of r.forms) {
+      if (!has(f.special)) out.push(`${f.id}: 専用技 ${f.special} がない`);
+      for (const [from, to] of Object.entries(f.finisherChange ?? {})) {
+        if (!r.finishers.includes(from)) out.push(`${f.id}: 変化元 ${from} が必殺技にない`);
+        if (!has(to)) out.push(`${f.id}: 変化先 ${to} がない`);
+      }
+    }
+  }
+  for (const k of data.kaijin) {
+    for (const s of k.stages) if (s.skill && !has(s.skill)) out.push(`${k.id}: 技 ${s.skill} がない`);
+    for (const f of k.finishers) for (const id of [f.base, f.perfect]) if (!has(id)) out.push(`${k.id}: 必殺技 ${id} がない`);
+    for (const id of Object.values(k.absorbMoves)) if (!has(id)) out.push(`${k.id}: 吸収技 ${id} がない`);
+  }
+  return out;
 }

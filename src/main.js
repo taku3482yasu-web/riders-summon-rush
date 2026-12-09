@@ -1,25 +1,28 @@
-// ライダーズサモンラッシュ 試作フェーズ1：市街地トレーニング
+// ライダーズサモンラッシュ 試作フェーズ2：ロビー → バトル（NPC）/ トレーニング → 結果
 import * as THREE from 'three';
 import { loadGameData } from './core/data.js';
-import { buildStage, areaAt } from './render/world.js';
 import { createInput } from './game/input.js';
-import { createPlayer } from './game/player.js';
-import { createTraining } from './game/training.js';
+import { createPlayerController } from './game/player.js';
+import { createMatch } from './game/match.js';
 import { createHud } from './ui/hud.js';
+import { createLobby } from './ui/lobby.js';
 
-const { balance, stages } = await loadGameData();
-const stageData = stages.find(s => s.id === 'city') ?? stages[0];
+const $ = (id) => document.getElementById(id);
+
+let data;
+try {
+  data = await loadGameData();
+} catch (err) {
+  $('error').textContent = `データを読み込めなかった：${err.message}`;
+  $('error').classList.remove('hidden');
+  throw err;
+}
 
 // 描画の準備
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
-document.getElementById('game').appendChild(renderer.domElement);
-
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9fd3ff);
-scene.fog = new THREE.Fog(0x9fd3ff, 80, 220);
-
+$('game').appendChild(renderer.domElement);
 const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 500);
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
@@ -27,57 +30,73 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x667788, 1.6));
-const sun = new THREE.DirectionalLight(0xffffff, 1.4);
-sun.position.set(60, 100, 40);
-scene.add(sun);
-
-// ステージ・プレイヤー・画面表示
-const stage = buildStage(stageData);
-scene.add(stage.group);
 const input = createInput(renderer.domElement);
-const hud = createHud(stage);
-const player = createPlayer({ scene, camera, input, stage, balance, spawn: stageData.spawn });
-const training = createTraining({ scene, stage, balance, hud });
-training.spawnSet(stageData.spawn.x, stageData.spawn.z, Math.PI);
+const hud = createHud(data);
+const controller = createPlayerController({ camera, input, balance: data.balance });
 
-// 一時停止画面
-const overlay = document.getElementById('overlay');
-const fallbackHint = document.getElementById('fallback-hint');
-document.getElementById('start-btn').addEventListener('click', () => input.start());
-renderer.domElement.addEventListener('click', () => { if (!input.state.active) input.start(); });
+let match = null;
+let lastConfig = null;
+let screen = 'lobby'; // lobby / play / results
+
+const lobby = createLobby(data, (config) => startMatch(config));
+
+function startMatch(config) {
+  lastConfig = config;
+  if (match) match.dispose();
+  match = createMatch({ data, config, camera, hud, controller, onEnd: showResults });
+  window.__match = match; // 動作確認用
+  screen = 'play';
+  lobby.show(false);
+  $('results').classList.add('hidden');
+  hud.show(true);
+  input.start();
+}
+
+function showResults(res) {
+  screen = 'results';
+  if (document.pointerLockElement) document.exitPointerLock();
+  input.state.active = false;
+  $('overlay').classList.add('hidden');
+  $('fallback-hint').classList.add('hidden');
+  const p = res.player;
+  const won = p.place === 1;
+  $('res-title').textContent = won ? '優勝！ サモンラッシュ制覇！' : (p.place ? `${p.place}位` : '途中で終了');
+  $('res-sub').textContent = `試合時間 ${Math.floor(res.time / 60)}分${Math.floor(res.time % 60)}秒　撃破 ${p.kills}　救助 ${p.rescued}　吸収 ${p.absorbed}`;
+  const rows = res.list.map(r => `<tr class="${r.isPlayer ? 'me' : ''}"><td>${r.place ? r.place + '位' : '生存'}</td><td>${escapeHtml(r.name)}</td><td>${r.kind}</td><td>${r.kills}</td><td>${r.damage}</td><td>${r.rescued}</td><td>${r.absorbed}</td></tr>`).join('');
+  $('res-table').innerHTML = `<tr><th>順位</th><th>名前</th><th>キャラ</th><th>撃破</th><th>ダメージ</th><th>救助</th><th>吸収</th></tr>${rows}`;
+  $('results').classList.remove('hidden');
+}
+const escapeHtml = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function toLobby() {
+  screen = 'lobby';
+  if (document.pointerLockElement) document.exitPointerLock();
+  input.state.active = false;
+  $('overlay').classList.add('hidden');
+  $('results').classList.add('hidden');
+  hud.show(false);
+  lobby.show(true);
+}
+
+// 一時停止
+$('resume-btn').addEventListener('click', () => input.start());
+$('quit-btn').addEventListener('click', () => { if (match) match.finish(); toLobby(); });
+$('again-btn').addEventListener('click', () => startMatch(lastConfig));
+$('lobby-btn').addEventListener('click', toLobby);
+renderer.domElement.addEventListener('click', () => { if (screen === 'play' && !input.state.active) input.start(); });
 input.state.onActiveChange = (active) => {
-  overlay.classList.toggle('hidden', active);
-  fallbackHint.classList.toggle('hidden', !(active && input.state.fallback));
+  if (screen !== 'play') return;
+  $('overlay').classList.toggle('hidden', active);
+  $('pause-sub').textContent = lastConfig?.mode === 'battle' ? 'NPCも止まっているぜ' : 'トレーニング中';
+  $('fallback-hint').classList.toggle('hidden', !(active && input.state.fallback));
 };
 
 // メインループ
 const clock = new THREE.Clock();
-let lastArea = null;
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
-  const playing = input.state.active;
-
-  if (playing) {
-    if (input.wasPressed('KeyT')) training.spawnSet(player.state.pos.x, player.state.pos.z, player.state.facing);
-    player.update(dt, (attack) => {
-      if (training.hit(attack, camera)) {
-        player.state.gauge = Math.min(100, player.state.gauge + attack.damage * balance.finisherGauge.dealt);
-      }
-    });
-  } else {
-    player.updateCamera(dt);
-  }
-  training.update(playing ? dt : 0, player, camera);
-
-  // ゲートをゆっくり回す
-  for (const g of stage.gates) g.ring.rotation.z += dt * 0.8;
-
-  const area = areaAt(stage.areaRects, player.state.pos.x, player.state.pos.z);
-  if (area && area.id !== lastArea) { lastArea = area.id; hud.notice(area.name); }
-  hud.update(dt, player.state, training.list, area?.name);
-
-  renderer.render(scene, camera);
+  if (match && screen === 'play' && input.state.active) match.step(dt, input);
+  if (match) renderer.render(match.scene, camera);
   input.endFrame();
   requestAnimationFrame(frame);
 }

@@ -1,0 +1,119 @@
+// ロビー：モード・陣営・ライダー（または怪人）・技の付け替え・人数・強さを選ぶ
+const KEY = 'rsr-lobby-v2';
+
+export function createLobby(data, onStart) {
+  const $ = (id) => document.getElementById(id);
+  const move = (id) => data.moveById[id];
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { saved = {}; }
+
+  const firstRider = data.riders[0];
+  const cfg = {
+    mode: 'battle', name: '', side: 'rider', riderId: firstRider.id, kaijinId: data.kaijin[0].id,
+    skills: [...firstRider.defaultSkills], finisher: firstRider.defaultFinisher,
+    kaijinFinisher: data.kaijin[0].defaultFinisher, players: 8, difficulty: 'normal', short: false,
+    ...saved
+  };
+  // 保存されていた値が今のデータと合わないときは初期値に戻す
+  if (!data.riderById[cfg.riderId]) cfg.riderId = firstRider.id;
+  const r0 = data.riderById[cfg.riderId];
+  if (!Array.isArray(cfg.skills) || cfg.skills.length !== 3 || !cfg.skills.every(id => r0.skills.includes(id))) cfg.skills = [...r0.defaultSkills];
+  if (!r0.finishers.includes(cfg.finisher)) cfg.finisher = r0.defaultFinisher;
+  if (!data.kaijinById[cfg.kaijinId]) cfg.kaijinId = data.kaijin[0].id;
+
+  function seg(id, options, get, set) {
+    const box = $(id);
+    box.innerHTML = '';
+    for (const [value, label] of options) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.className = get() === value ? 'on' : '';
+      b.onclick = () => { set(value); render(); };
+      box.appendChild(b);
+    }
+  }
+
+  function chip(box, id, on, onClick, extra = '') {
+    const m = move(id);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip' + (on ? ' on' : '');
+    b.innerHTML = `<b>${m.name}</b><small>${describe(m)}${extra}</small>`;
+    b.onclick = onClick;
+    box.appendChild(b);
+  }
+
+  function describe(m) {
+    const t = { arc: '前方を斬る', multi: '連続攻撃', dash: '突進', leap: '飛びかかり', blink: '瞬間移動', area: '範囲攻撃', beam: 'ビーム', projectile: '飛び道具', buff: '強化', heal: '回復', deploy: '設置' }[m.shape] ?? '';
+    const parts = [t];
+    if (m.damage) parts.push(`威力${Math.round(m.damage * (m.hits ?? m.count ?? 1))}`);
+    if (m.stun) parts.push('しびれ');
+    if (m.burn) parts.push('やけど');
+    if (m.kick) parts.push('キック');
+    if (m.cooldown) parts.push(`${m.cooldown}秒`);
+    return parts.join('・');
+  }
+
+  function render() {
+    seg('sel-mode', [['battle', 'バトル（NPCと最後の1人まで）'], ['training', 'トレーニング']], () => cfg.mode, v => cfg.mode = v);
+    seg('sel-side', [['rider', 'ライダー'], ['kaijin', '怪人']], () => cfg.side, v => cfg.side = v);
+    seg('sel-rider', data.riders.map(r => [r.id, `${r.name}（${r.beast}）`]), () => cfg.riderId, v => {
+      if (v !== cfg.riderId) { const r = data.riderById[v]; cfg.riderId = v; cfg.skills = [...r.defaultSkills]; cfg.finisher = r.defaultFinisher; }
+    });
+    seg('sel-kaijin', data.kaijin.map(k => [k.id, k.name]), () => cfg.kaijinId, v => cfg.kaijinId = v);
+    seg('sel-players', [[4, '4人'], [8, '8人'], [12, '12人']], () => cfg.players, v => cfg.players = v);
+    seg('sel-diff', [['easy', 'よわい'], ['normal', 'ふつう'], ['hard', 'つよい']], () => cfg.difficulty, v => cfg.difficulty = v);
+    seg('sel-length', [[false, '標準'], [true, '短め']], () => cfg.short, v => cfg.short = v);
+
+    const isRider = cfg.side === 'rider';
+    $('field-rider').classList.toggle('hidden', !isRider);
+    $('field-kaijin').classList.toggle('hidden', isRider);
+    $('rider-loadout').classList.toggle('hidden', !isRider);
+    $('kaijin-loadout').classList.toggle('hidden', isRider);
+    $('battle-opts').classList.toggle('hidden', cfg.mode !== 'battle');
+
+    if (isRider) {
+      const r = data.riderById[cfg.riderId];
+      const forms = r.forms.map(f => `${f.name}（${f.weapon}）`).join(' / ');
+      $('char-desc').textContent = `${r.name}：${r.beast}の力のライダー。フォーム：${forms}`;
+      const sk = $('sel-skills'); sk.innerHTML = '';
+      for (const id of r.skills) {
+        const idx = cfg.skills.indexOf(id);
+        chip(sk, id, idx >= 0, () => {
+          const i = cfg.skills.indexOf(id);
+          if (i >= 0) { if (cfg.skills.length > 1) cfg.skills.splice(i, 1); }
+          else if (cfg.skills.length < 3) cfg.skills.push(id);
+          else { cfg.skills.shift(); cfg.skills.push(id); }
+          render();
+        }, idx >= 0 ? `　［${'QEC'[idx]}］` : '');
+      }
+      const fn = $('sel-finisher'); fn.innerHTML = '';
+      for (const id of r.finishers) chip(fn, id, cfg.finisher === id, () => { cfg.finisher = id; render(); });
+    } else {
+      const k = data.kaijinById[cfg.kaijinId];
+      $('char-desc').textContent = `${k.name}：${k.stages.map(s => s.name).join(' → ')}。一般人やアイテムを吸収して進化する。`;
+      const fn = $('sel-kfinisher'); fn.innerHTML = '';
+      for (const f of k.finishers) {
+        if (!k.finishers.some(x => x.base === cfg.kaijinFinisher)) cfg.kaijinFinisher = k.defaultFinisher;
+        chip(fn, f.base, cfg.kaijinFinisher === f.base, () => { cfg.kaijinFinisher = f.base; render(); }, `　→完全体：${move(f.perfect).name}`);
+      }
+    }
+    const ready = !isRider || cfg.skills.length === 3;
+    $('start-btn').disabled = !ready;
+    $('start-btn').textContent = ready ? '出撃！' : `固有技をあと${3 - cfg.skills.length}つ選んでね`;
+  }
+
+  $('in-name').value = cfg.name ?? '';
+  $('in-name').oninput = (e) => { cfg.name = e.target.value.trim(); };
+  $('start-btn').onclick = () => {
+    try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch { /* 保存できなくても遊べる */ }
+    onStart({ ...cfg, skills: [...cfg.skills] });
+  };
+  render();
+
+  return {
+    show(v) { $('lobby').classList.toggle('hidden', !v); if (v) render(); },
+    config: () => ({ ...cfg, skills: [...cfg.skills] })
+  };
+}

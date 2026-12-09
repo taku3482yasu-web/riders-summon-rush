@@ -62,3 +62,36 @@ export function inFrontArc(fromX, fromZ, facing, toX, toZ, range, cosHalfAngle =
   const fx = Math.sin(facing), fz = Math.cos(facing);
   return (dx * fx + dz * fz) / dist >= cosHalfAngle;
 }
+
+// 線（ビーム）に当たるか：点から線分までの距離
+export function inBeam(fromX, fromZ, facing, range, width, toX, toZ) {
+  const fx = Math.sin(facing), fz = Math.cos(facing);
+  const dx = toX - fromX, dz = toZ - fromZ;
+  const along = dx * fx + dz * fz;
+  if (along < 0 || along > range) return false;
+  const side = Math.abs(dx * fz - dz * fx);
+  return side <= width / 2;
+}
+
+// 2点の間に建物があるか（見えるかどうか。目の高さで判定）
+export function lineBlocked(ax, az, bx, bz, boxes, eyeY = 1.5) {
+  for (const b of boxes) {
+    if (b.top < eyeY) continue;
+    let t0 = 0, t1 = 1;
+    const dx = bx - ax, dz = bz - az;
+    for (const [p, d, lo, hi] of [[ax, dx, b.minX, b.maxX], [az, dz, b.minZ, b.maxZ]]) {
+      if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) { t0 = 2; break; } continue; }
+      let ta = (lo - p) / d, tb = (hi - p) / d;
+      if (ta > tb) [ta, tb] = [tb, ta];
+      t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+      if (t0 > t1) break;
+    }
+    if (t0 <= t1 && t0 <= 1) return true;
+  }
+  return false;
+}
+
+// 点が箱の中にあるか（アイテムを置く場所を探すとき用）
+export function insideAnyBox(x, z, boxes, margin = 0.6) {
+  return boxes.some(b => x > b.minX - margin && x < b.maxX + margin && z > b.minZ - margin && z < b.maxZ + margin);
+}

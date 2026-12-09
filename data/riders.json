@@ -1,0 +1,62 @@
+[
+  {
+    "id": "homura", "name": "焔", "reading": "ホムラ", "beast": "火竜",
+    "color": "#e53935", "accent": "#ffd54f",
+    "stats": { "hp": 1.0, "attack": 1.0, "speed": 0 },
+    "skills": ["homura_kaenzan", "homura_bakuen_dash", "homura_ryurin", "homura_hibashira", "homura_homuradama", "homura_shakunetsu", "homura_houkou", "homura_moeutsuri"],
+    "finishers": ["homura_ryugazan", "homura_karyu_shourai", "homura_shoudo_kyaku"],
+    "defaultSkills": ["homura_kaenzan", "homura_bakuen_dash", "homura_homuradama"],
+    "defaultFinisher": "homura_shoudo_kyaku",
+    "forms": [
+      { "id": "homura_base",  "name": "焔",   "tier": "base", "weapon": "炎の剣", "look": { "color": "#e53935", "accent": "#ffd54f" },
+        "stats": { "hp": 1.0, "attack": 1.0, "speed": 0 }, "special": "homura_enken" },
+      { "id": "homura_rekka", "name": "烈火", "tier": "alt",  "weapon": "二刀",   "look": { "color": "#ff7043", "accent": "#fff59d" },
+        "stats": { "hp": 0.85, "attack": 0.9, "speed": 1.0 }, "special": "homura_souen_ranbu", "finisherBonus": "最後に二刀の追い斬り" },
+      { "id": "homura_gouka", "name": "業火", "tier": "alt",  "weapon": "大斧",   "look": { "color": "#b71c1c", "accent": "#ffab00" },
+        "stats": { "hp": 1.15, "attack": 1.15, "speed": -1.0 }, "special": "homura_ono_wari", "finisherBonus": "当たった場所に炎の爆発" },
+      { "id": "homura_ryugai", "name": "竜鎧", "tier": "enhanced", "weapon": "火竜の大剣", "look": { "color": "#c62828", "accent": "#ffd600", "armor": true },
+        "stats": { "hp": 1.0, "attack": 1.1, "speed": -0.3 }, "special": "homura_taiken_senpu",
+        "finisherChange": { "homura_ryugazan": "homura_ryuouzan", "homura_karyu_shourai": "homura_karyu_soushourai", "homura_shoudo_kyaku": "homura_ryugai_shoudo_kyaku" } }
+    ]
+  },
+  {
+    "id": "raiden", "name": "雷電", "reading": "ライデン", "beast": "雷鳥",
+    "color": "#fdd835", "accent": "#212121",
+    "stats": { "hp": 0.95, "attack": 1.0, "speed": 0.5 },
+    "skills": ["raiden_inazuma", "raiden_raikou_step", "raiden_renraigeki", "raiden_houden", "raiden_hane", "raiden_taiden", "raiden_mahi", "raiden_hirai"],
+    "finishers": ["raiden_senbon", "raiden_hishou_kyaku", "raiden_banrai"],
+    "defaultSkills": ["raiden_inazuma", "raiden_raikou_step", "raiden_hane"],
+    "defaultFinisher": "raiden_hishou_kyaku",
+    "forms": [
+      { "id": "raiden_base",   "name": "雷電", "tier": "base", "weapon": "雷の短槍", "look": { "color": "#fdd835", "accent": "#212121" },
+        "stats": { "hp": 1.0, "attack": 1.0, "speed": 0 }, "special": "raiden_denkouken" },
+      { "id": "raiden_senkou", "name": "閃光", "tier": "alt",  "weapon": "短剣",     "look": { "color": "#fff9c4", "accent": "#ffd600" },
+        "stats": { "hp": 0.85, "attack": 0.9, "speed": 1.0 }, "special": "raiden_senkou_renzan", "finisherBonus": "出るまでの時間が短くなる" },
+      { "id": "raiden_gourai", "name": "轟雷", "tier": "alt",  "weapon": "槍",       "look": { "color": "#f9a825", "accent": "#5e35b1" },
+        "stats": { "hp": 1.15, "attack": 1.15, "speed": -1.0 }, "special": "raiden_raisou_nage", "finisherBonus": "当たった場所に追加の落雷" },
+      { "id": "raiden_raiyoku", "name": "雷翼", "tier": "enhanced", "weapon": "雷鳥の翼", "look": { "color": "#ffca28", "accent": "#212121", "armor": true },
+        "stats": { "hp": 1.0, "attack": 1.1, "speed": 0.5 }, "special": "raiden_hikou",
+        "finisherChange": { "raiden_senbon": "raiden_manbon", "raiden_hishou_kyaku": "raiden_kaminari_kyaku", "raiden_banrai": "raiden_tenrai" } }
+    ]
+  },
+  {
+    "id": "tekki", "name": "鉄騎", "reading": "テッキ", "beast": "機甲カブト",
+    "color": "#78909c", "accent": "#69f0ae",
+    "stats": { "hp": 1.05, "attack": 1.0, "speed": -0.3 },
+    "skills": ["tekki_sokusha", "tekki_turret", "tekki_mine", "tekki_grenade", "tekki_soukou", "tekki_jet", "tekki_radar", "tekki_shuuri"],
+    "finishers": ["tekki_jet_stream", "tekki_kouchuhou", "tekki_bakugeki"],
+    "defaultSkills": ["tekki_sokusha", "tekki_turret", "tekki_grenade"],
+    "defaultFinisher": "tekki_jet_stream",
+    "forms": [
+      { "id": "tekki_base",    "name": "鉄騎", "tier": "base", "weapon": "腕の銃", "look": { "color": "#78909c", "accent": "#69f0ae" },
+        "stats": { "hp": 1.0, "attack": 1.0, "speed": 0 }, "special": "tekki_tackle" },
+      { "id": "tekki_hougeki", "name": "砲撃", "tier": "alt",  "weapon": "肩の大砲", "look": { "color": "#546e7a", "accent": "#ff8f00" },
+        "stats": { "hp": 1.15, "attack": 1.15, "speed": -1.0 }, "special": "tekki_ryudanhou", "finisherBonus": "最後に大砲の一発" },
+      { "id": "tekki_kouhei",  "name": "工兵", "tier": "alt",  "weapon": "工具",     "look": { "color": "#8d6e63", "accent": "#ffee58" },
+        "stats": { "hp": 0.9, "attack": 0.9, "speed": 0.5 }, "special": "tekki_drone", "finisherBonus": "使った場所に地雷が残る" },
+      { "id": "tekki_juusoukou", "name": "重装甲", "tier": "enhanced", "weapon": "ガトリング", "look": { "color": "#455a64", "accent": "#00e676", "armor": true },
+        "stats": { "hp": 1.15, "attack": 1.1, "speed": -0.8 }, "special": "tekki_gatling",
+        "finisherChange": { "tekki_jet_stream": "tekki_mega_strike", "tekki_kouchuhou": "tekki_kouchuhou_max", "tekki_bakugeki": "tekki_juutan" } }
+    ]
+  }
+]

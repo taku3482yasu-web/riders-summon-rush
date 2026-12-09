@@ -8,9 +8,39 @@
   "punchRange": 1.9,
   "punchCooldown": 0.32,
   "comboFinisherDamage": 9,
-  "finisherGauge": { "perSecond": 1, "dealt": 0.3, "taken": 0.2 },
+  "riderWeaponDamage": 12,
+  "riderHp": { "base": 200, "alt": 200, "enhanced": 280, "ultimate": 400 },
+  "riderSpeedBonus": 0.5,
+  "finisherGauge": { "perSecond": 1, "dealt": 0.3, "taken": 0.2, "rescue": 15, "max": 100 },
+  "evolveCost": [100, 200],
+  "evolveValue": { "normal": 10, "rare": 20, "epic": 35, "capsule": 15, "citizen": 20 },
+  "transformTime": 2.5,
+  "formChangeTime": 1.0,
+  "evolveTime": 2.0,
+  "retransformCooldown": 10,
+  "formChangeCooldown": 8,
+  "finisherDoubleTap": 0.35,
+  "absorbTime": { "citizen": 2.0, "item": 1.0 },
   "dummyHp": 120,
   "dummyAttackDamage": 6,
   "dummyAttackInterval": 2.0,
-  "respawnSeconds": 3
+  "respawnSeconds": 3,
+  "zone": {
+    "startRadius": 150,
+    "stages": [
+      { "at": 180, "radius": 95, "shrink": 30, "dps": 2 },
+      { "at": 360, "radius": 60, "shrink": 30, "dps": 4 },
+      { "at": 540, "radius": 32, "shrink": 30, "dps": 7 },
+      { "at": 720, "radius": 10, "shrink": 30, "dps": 10 }
+    ],
+    "warnBefore": 30
+  },
+  "citizens": 20,
+  "gatonMax": 12,
+  "gatonSpawnInterval": 12,
+  "bot": {
+    "easy":   { "aimError": 0.5,  "skillChance": 0.25, "reaction": 0.9, "finisher": 0.4 },
+    "normal": { "aimError": 0.25, "skillChance": 0.55, "reaction": 0.5, "finisher": 0.8 },
+    "hard":   { "aimError": 0.08, "skillChance": 0.9,  "reaction": 0.25, "finisher": 1.0 }
+  }
 }

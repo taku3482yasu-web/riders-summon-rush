@@ -1,0 +1,520 @@
+// 対戦に参加するキャラクター（プレイヤーもNPCも同じ仕組み）
+// 操作は ctrl（プレイヤーのキー入力、またはNPCの判断）で受け取る。
+//   ctrl = { moveX, moveZ, faceYaw, lockFace, dash, jump, attack, skill:[q,e,c], special,
+//            finisher, transform, formChange, pickup, absorbHold, useSupport, cycleSupport,
+//            weaponNext, capsuleSelect }
+import * as THREE from 'three';
+import { groundHeightAt, resolveWalls, clampToMap } from '../core/physics.js';
+import { createCharacter } from '../render/character.js';
+import { createBar } from '../render/bars.js';
+import * as R from '../core/rules.js';
+import { executeMove, meleeSwing, fireProjectile, dealHit, hostilesOf } from './combat.js';
+
+const ACTION_BLOCKS_MOVE = { transform: true, formChange: true, evolve: true, absorb: true };
+const hex = (c) => (typeof c === 'string' ? parseInt(c.replace('#', ''), 16) : c);
+
+export function createFighter(W, cfg) {
+  const { data, balance } = W;
+  const isRider = cfg.kind === 'rider';
+  const rider = isRider ? data.riderById[cfg.riderId] : null;
+  const kaijin = isRider ? null : data.kaijinById[cfg.kaijinId];
+
+  const model = createCharacter({
+    body: isRider ? (cfg.clothes ?? 0x3949ab) : hex(kaijin.color),
+    accent: hex(isRider ? rider.color : kaijin.accent),
+    hair: cfg.hair ?? 0x3e2723
+  });
+  W.scene.add(model.root);
+  const bar = cfg.isPlayer ? null : createBar();
+  if (bar) W.scene.add(bar.group);
+
+  const firstStage = kaijin?.stages[0];
+  const f = {
+    isFighter: true,
+    id: cfg.id, name: cfg.name, isPlayer: !!cfg.isPlayer, kind: cfg.kind, rider, kaijin,
+    team: cfg.id, difficulty: cfg.difficulty ?? 'normal',
+    pos: new THREE.Vector3(cfg.spawn.x, 0, cfg.spawn.z), velY: 0, onGround: true,
+    facing: cfg.facing ?? 0, radius: 0.5, height: 2,
+    mode: isRider ? 'human' : 'kaijin', alive: true,
+    hp: isRider ? balance.humanHp : R.kaijinHpMax(kaijin, firstStage),
+    maxHp: isRider ? balance.humanHp : R.kaijinHpMax(kaijin, firstStage),
+    armor: 0, armorMax: 0, shield: 0, gauge: 0,
+    step: 1, evolve: 0,
+    form: null, belt: null,          // 今のフォームと、ベルトに入れているもの
+    loadout: cfg.loadout,
+    weapons: [null, null], wIdx: 0, capsules: [], cIdx: 0, supports: [], sIdx: 0,
+    buffs: [], stunUntil: 0, burnUntil: 0, burnTick: 0, invulnUntil: 0,
+    forced: null, action: null,
+    cd: { attack: 0, s0: 0, s1: 0, s2: 0, special: 0, transform: 0, formChange: 0 },
+    combo: 0, comboTimer: 0,
+    absorbSkill: null, absorbProgress: 0, absorbTarget: null,
+    lastHitBy: null, lastHitAt: -99, deathTime: 0,
+    stats: { kills: 0, damage: 0, rescued: 0, absorbed: 0, place: 0, survived: 0 },
+    speedNow: 0, model, bar, lookKey: ''
+  };
+
+  // ── 能力の計算 ──
+  f.attackMult = () => {
+    let m = 1;
+    if (f.mode === 'rider' && f.form) m = rider.stats.attack * f.form.stats.attack;
+    else if (!isRider) m = kaijin.roleStats.attack * (1 + 0.08 * (f.step - 1));
+    return m * R.combinedMult(f.buffs, 'attack', W.time);
+  };
+  f.speed = () => {
+    let s = balance.moveSpeed;
+    if (f.mode === 'rider' && f.form) s += balance.riderSpeedBonus + rider.stats.speed + f.form.stats.speed;
+    if (!isRider) s = kaijin.stages[f.step - 1].speed + kaijin.roleStats.speed;
+    return Math.max(2, s) * R.combinedMult(f.buffs, 'speed', W.time);
+  };
+  f.stage = () => kaijin?.stages[f.step - 1];
+  f.skillIds = () => {
+    if (f.mode === 'rider') return f.loadout.skills;
+    if (!isRider) return R.kaijinSkills(kaijin, f.step);
+    return [];
+  };
+  f.specialId = () => (f.mode === 'rider' ? f.form.special : (!isRider ? f.absorbSkill : null));
+  f.finisherId = () => {
+    if (f.mode === 'rider') return R.finisherFor(rider, f.form, f.loadout.finisher);
+    if (!isRider) return R.kaijinFinisherFor(kaijin, f.step, f.loadout.finisher);
+    return null;
+  };
+  f.transformed = () => f.mode === 'rider' || f.mode === 'kaijin';
+  f.weapon = () => f.weapons[f.wIdx];
+  f.hasBuff = (key) => f.buffs.some(b => b.until > W.time && b[key]);
+
+  // ── 持ち物 ──
+  f.give = (item) => {
+    if (!isRider) return false;
+    const dropOld = (old) => old && W.items.drop(old, f.pos.x + Math.sin(f.facing + 2) * 1.2, f.pos.z + Math.cos(f.facing + 2) * 1.2);
+    if (item.type === 'weapon' || item.type === 'armament') {
+      const empty = f.weapons.indexOf(null);
+      if (empty >= 0) { f.weapons[empty] = item; f.wIdx = empty; }
+      else { dropOld(f.weapons[f.wIdx]); f.weapons[f.wIdx] = item; }
+    } else if (item.type === 'capsule') {
+      if (f.capsules.length < 3) { f.capsules.push(item); f.cIdx = f.capsules.length - 1; }
+      else { dropOld(f.capsules[f.cIdx]); f.capsules[f.cIdx] = item; }
+    } else if (item.type === 'support') {
+      if (f.supports.length < 3) { f.supports.push(item); f.sIdx = f.supports.length - 1; }
+      else { dropOld(f.supports[f.sIdx]); f.supports[f.sIdx] = item; }
+    } else return false;
+    if (f.isPlayer) W.hud?.notice(`${item.name} を手に入れた`);
+    return true;
+  };
+  f.dropAll = () => {
+    const all = [...f.weapons.filter(Boolean), ...f.capsules, ...f.supports];
+    all.forEach((it, i) => {
+      const a = (i / Math.max(1, all.length)) * Math.PI * 2;
+      W.items.drop(it, f.pos.x + Math.sin(a) * 1.5, f.pos.z + Math.cos(a) * 1.5);
+    });
+    f.weapons = [null, null]; f.capsules = []; f.supports = [];
+  };
+  f.heal = (amount) => {
+    if (f.mode === 'rider') f.armor = Math.min(f.armorMax, f.armor + amount);
+    else f.hp = Math.min(f.maxHp, f.hp + amount);
+  };
+
+  // ── ダメージを受ける ──
+  f.takeHit = (hit) => {
+    if (!f.alive || W.time < f.invulnUntil) return 0;
+    const a = f.action;
+    if (a?.type === 'transform') {
+      if (a.t < 0.5 || a.t > a.dur - 0.3) return 0; // 変身の始めと終わりは無敵
+      f.action = null;                               // 途中で攻撃されると中断（カプセルは残る）
+      f.cd.transform = 1.5;
+      if (f.isPlayer) W.hud?.notice('変身を中断された！');
+    }
+    if (a?.type === 'evolve') return 0;
+
+    let amount = hit.damage * R.combinedMult(f.buffs, 'defense', W.time);
+    // 避雷などのカウンター
+    const counter = f.buffs.find(b => b.until > W.time && b.counter);
+    if (counter && hit.from && !hit.counter && hit.from.alive) {
+      dealHit(W, f, hit.from, { damage: counter.counter, counter: true });
+      W.effects.ring(f.pos.x, f.pos.z, 2.5, hex(counter.color));
+    }
+    const res = R.applyDamage(f, amount);
+    if (hit.from) { f.lastHitBy = hit.from; f.lastHitAt = W.time; }
+    R.addGauge(f, balance, res.dealt * balance.finisherGauge.taken);
+    if (hit.stun) f.stunUntil = Math.max(f.stunUntil, W.time + hit.stun);
+    if (hit.burn) f.burnUntil = Math.max(f.burnUntil, W.time + hit.burn);
+    if (hit.knock && hit.from) {
+      const dx = f.pos.x - hit.from.pos.x, dz = f.pos.z - hit.from.pos.z, d = Math.hypot(dx, dz) || 1;
+      f.pos.x += (dx / d) * hit.knock * 0.3; f.pos.z += (dz / d) * hit.knock * 0.3;
+    }
+    if (a?.type === 'absorb') { f.action = null; f.absorbProgress = 0; }
+    model.playHurt();
+    if (res.broke) detransform();
+    if (res.died) die(hit.from);
+    return res.dealt;
+  };
+
+  function detransform() {
+    f.mode = 'human';
+    f.form = null;
+    f.belt = null; // カプセルはこわれる。装着武器は武器枠に残る
+    f.armor = 0; f.armorMax = 0;
+    f.cd.transform = balance.retransformCooldown;
+    f.buffs = f.buffs.filter(b => b.keepOnDetransform);
+    W.effects.ring(f.pos.x, f.pos.z, 2.5, 0xffffff);
+    if (f.isPlayer) W.hud?.notice('変身が解けた！ 生身だと危ないぞ');
+    W.onDetransform?.(f);
+  }
+
+  function die(by) {
+    f.alive = false;
+    f.mode = 'dead';
+    f.action = null; f.forced = null;
+    f.deathTime = W.time;
+    model.root.visible = false;
+    if (bar) bar.group.visible = false;
+    W.effects.pillar(f.pos.x, f.pos.y, f.pos.z, 0x888888);
+    f.dropAll();
+    const killer = by ?? (W.time - f.lastHitAt < 10 ? f.lastHitBy : null);
+    W.onFighterDown?.(f, killer);
+  }
+  f.kill = (by) => { if (f.alive) die(by); };
+
+  // ── 変身・フォームチェンジ・進化 ──
+  function startTransform(source) {
+    const form = source.type === 'armament'
+      ? rider.forms.find(x => x.tier === 'enhanced')
+      : rider.forms.find(x => x.id === source.formId);
+    if (!form) return false;
+    f.action = { type: 'transform', t: 0, dur: balance.transformTime, source, form };
+    model.playPose(balance.transformTime);
+    W.effects.crest(f, hex(form.look.color), balance.transformTime);
+    if (f.isPlayer) W.hud?.notice(`変身！ ${form.name}`);
+    return true;
+  }
+  function finishTransform(a) {
+    if (a.source.type === 'capsule') {
+      const i = f.capsules.indexOf(a.source);
+      if (i >= 0) f.capsules.splice(i, 1);
+      f.cIdx = Math.min(f.cIdx, Math.max(0, f.capsules.length - 1));
+    }
+    f.belt = a.source;
+    f.form = a.form;
+    f.mode = 'rider';
+    f.armorMax = R.riderArmorMax(balance, rider, a.form);
+    f.armor = f.armorMax;
+    f.invulnUntil = W.time + 0.3;
+    W.effects.pillar(f.pos.x, f.pos.y, f.pos.z, hex(a.form.look.color));
+  }
+  function startFormChange(source) {
+    const form = source.type === 'armament'
+      ? rider.forms.find(x => x.tier === 'enhanced')
+      : rider.forms.find(x => x.id === source.formId);
+    if (!form || form === f.form) return false;
+    f.action = { type: 'formChange', t: 0, dur: balance.formChangeTime, source, form };
+    W.effects.ring(f.pos.x, f.pos.z, 2, hex(form.look.color));
+    return true;
+  }
+  function finishFormChange(a) {
+    const ratio = f.armorMax > 0 ? f.armor / f.armorMax : 1;
+    if (a.source.type === 'capsule') {
+      const i = f.capsules.indexOf(a.source);
+      if (i >= 0) f.capsules.splice(i, 1);
+      f.cIdx = Math.min(f.cIdx, Math.max(0, f.capsules.length - 1));
+    }
+    f.belt = a.source; // 前に入れていたカプセルは使い切り
+    f.form = a.form;
+    f.armorMax = R.riderArmorMax(balance, rider, a.form);
+    f.armor = Math.max(1, Math.round(f.armorMax * ratio));
+    f.cd.formChange = balance.formChangeCooldown;
+    W.effects.pillar(f.pos.x, f.pos.y, f.pos.z, hex(a.form.look.color));
+    if (f.isPlayer) W.hud?.notice(`フォームチェンジ！ ${a.form.name}`);
+  }
+  function finishEvolve() {
+    const oldMax = f.maxHp;
+    f.evolve -= R.evolveCost(balance, f.step);
+    f.step++;
+    f.maxHp = R.kaijinHpMax(kaijin, f.stage());
+    f.hp = Math.min(f.maxHp, f.hp + (f.maxHp - oldMax));
+    W.effects.pillar(f.pos.x, f.pos.y, f.pos.z, hex(kaijin.color));
+    if (f.isPlayer) W.hud?.notice(`進化！ ${f.stage().name}`);
+  }
+
+  // ── 吸収（怪人）・救助と拾う（ライダー） ──
+  function absorbValue(target) {
+    if (target.isCitizen) return balance.evolveValue.citizen;
+    const it = target.item;
+    if (it.type === 'capsule' && it.grade === 'normal') return balance.evolveValue.capsule;
+    return balance.evolveValue[it.grade] ?? balance.evolveValue.normal;
+  }
+  function absorbKind(target) {
+    if (target.isCitizen) return 'npc';
+    const it = target.item;
+    if (it.type === 'weapon' || it.type === 'armament') return 'weapon';
+    if (it.type === 'capsule') return 'capsule';
+    return it.heal ? 'heal' : 'support';
+  }
+  function updateAbsorb(dt, hold) {
+    if (!hold) { if (f.action?.type === 'absorb') f.action = null; f.absorbProgress = 0; f.absorbTarget = null; return; }
+    if (!f.absorbTarget || f.absorbTarget.gone || Math.hypot(f.absorbTarget.pos.x - f.pos.x, f.absorbTarget.pos.z - f.pos.z) > 2.6) {
+      f.absorbTarget = W.citizens.nearest(f.pos.x, f.pos.z, 2.4) ?? W.items.nearest(f.pos.x, f.pos.z, 2.4);
+      f.absorbProgress = 0;
+      if (!f.absorbTarget) { if (f.action?.type === 'absorb') f.action = null; return; }
+    }
+    const need = f.absorbTarget.isCitizen ? balance.absorbTime.citizen : balance.absorbTime.item;
+    f.action = { type: 'absorb', t: f.absorbProgress, dur: need };
+    if (f.absorbTarget.isCitizen) f.absorbTarget.hold = W.time + 0.2; // 吸収中は逃げられない
+    f.absorbProgress += dt;
+    if (f.absorbProgress >= need) {
+      const t = f.absorbTarget;
+      f.evolve += absorbValue(t);
+      f.absorbSkill = kaijin.absorbMoves[absorbKind(t)];
+      f.cd.special = 0;
+      f.stats.absorbed++;
+      if (t.isCitizen) W.citizens.remove(t); else W.items.take(t);
+      W.effects.ring(f.pos.x, f.pos.z, 2.2, 0xe040fb);
+      if (f.isPlayer) W.hud?.notice(`吸収！ 新しい技：${data.moveById[f.absorbSkill].name}（X）`);
+      f.absorbTarget = null; f.absorbProgress = 0; f.action = null;
+    }
+  }
+  function pickupOrRescue() {
+    const it = W.items.nearest(f.pos.x, f.pos.z, 2.4);
+    const cz = W.citizens.nearest(f.pos.x, f.pos.z, 2.4);
+    const dIt = it ? Math.hypot(it.pos.x - f.pos.x, it.pos.z - f.pos.z) : 99;
+    const dCz = cz ? Math.hypot(cz.pos.x - f.pos.x, cz.pos.z - f.pos.z) : 99;
+    if (cz && dCz <= dIt) { W.citizens.rescue(cz, f); return; }
+    if (it && f.give(it.item)) W.items.take(it);
+  }
+
+  // ── 攻撃 ──
+  function basicAttack() {
+    const w = f.weapon();
+    if (!isRider) { // 怪人の爪
+      const st = f.stage();
+      meleeSwing(W, f, { damage: 14 * f.attackMult(), range: 2.2 * st.scale, angle: 110, knock: 1.5, color: hex(kaijin.color) });
+      model.playAttack('swing');
+      f.cd.attack = 0.5;
+      return;
+    }
+    if (w && (w.kind === 'melee' || w.type === 'armament')) {
+      const g = data.items.grades[w.grade]?.mult ?? 1;
+      meleeSwing(W, f, { damage: w.damage * g * f.attackMult(), range: w.range, angle: w.angle, knock: w.knock ?? 2, color: hex(w.color ?? '#ffffff') });
+      model.playAttack('swing');
+      f.cd.attack = w.cooldown;
+      return;
+    }
+    if (w && w.kind === 'ranged') {
+      const g = data.items.grades[w.grade]?.mult ?? 1;
+      const pellets = w.pellets ?? 1;
+      for (let i = 0; i < pellets; i++) {
+        const off = pellets > 1 ? ((i / (pellets - 1)) - 0.5) * (w.spread * Math.PI / 180) : 0;
+        fireProjectile(W, f, { damage: w.damage * g * f.attackMult(), speed: w.speed, range: w.range, angleOffset: off, color: 0xfff59d, size: 0.15 });
+      }
+      model.playAttack('punchR');
+      f.cd.attack = w.cooldown;
+      w.ammo--;
+      if (w.ammo <= 0) { f.weapons[f.wIdx] = null; if (f.isPlayer) W.hud?.notice(`${w.name} の弾切れ`); }
+      return;
+    }
+    if (f.mode === 'rider') { // フォームの武器
+      meleeSwing(W, f, { damage: balance.riderWeaponDamage * f.attackMult(), range: 2.8, angle: 110, knock: 2, color: hex(f.form.look.accent) });
+      model.playAttack('swing');
+      f.cd.attack = 0.4;
+      return;
+    }
+    // 生身：パンチ→パンチ→キック
+    const kinds = ['punchR', 'punchL', 'kick'];
+    const kind = kinds[f.combo % 3];
+    meleeSwing(W, f, { damage: kind === 'kick' ? balance.comboFinisherDamage : balance.punchDamage, range: balance.punchRange, angle: 90, knock: kind === 'kick' ? 4 : 1.2, color: 0xffffff, quiet: true });
+    model.playAttack(kind);
+    f.combo++; f.comboTimer = 0.8;
+    f.cd.attack = balance.punchCooldown;
+  }
+
+  function useMove(id, cdKey, opts = {}) {
+    const move = data.moveById[id];
+    if (!move) return false;
+    executeMove(W, f, move, opts);
+    if (cdKey) f.cd[cdKey] = move.cooldown ?? 10;
+    model.playAttack(move.kick ? 'kick' : (move.shape === 'projectile' || move.shape === 'beam' ? 'punchR' : 'swing'));
+    return true;
+  }
+
+  // ── 毎フレームの更新 ──
+  f.update = (dt, ctrl) => {
+    if (!f.alive) return;
+    for (const k in f.cd) f.cd[k] = Math.max(0, f.cd[k] - dt);
+    if (f.buffs.length) f.buffs = f.buffs.filter(b => b.until > W.time);
+    f.gauge = Math.min(balance.finisherGauge.max, f.gauge + balance.finisherGauge.perSecond * dt);
+    f.comboTimer -= dt; if (f.comboTimer <= 0) f.combo = 0;
+
+    // やけど
+    if (W.time < f.burnUntil) {
+      f.burnTick -= dt;
+      if (f.burnTick <= 0) { f.burnTick = 0.5; f.takeHit({ damage: 2.5, from: f.lastHitBy }); if (!f.alive) return; }
+    }
+
+    // 行動中（変身・進化・アイテム使用など）
+    const a = f.action;
+    if (a && a.type !== 'absorb') {
+      a.t += dt;
+      if (a.t >= a.dur) {
+        f.action = null;
+        if (a.type === 'transform') finishTransform(a);
+        else if (a.type === 'formChange') finishFormChange(a);
+        else if (a.type === 'evolve') finishEvolve();
+        else if (a.type === 'support') useSupportNow(a.item);
+      }
+    }
+
+    const stunned = W.time < f.stunUntil;
+    const blocked = stunned || (f.action && ACTION_BLOCKS_MOVE[f.action.type]);
+    let moving = false;
+
+    if (f.forced) {
+      // ダッシュ技・飛びかかり技で動かされている
+      const fo = f.forced;
+      fo.t -= dt;
+      f.pos.x += fo.vx * dt; f.pos.z += fo.vz * dt;
+      if (fo.onTick) fo.onTick(f);
+      if (fo.t <= 0) { f.forced = null; fo.onEnd?.(f); }
+    } else if (!blocked) {
+      const len = Math.hypot(ctrl.moveX, ctrl.moveZ);
+      moving = len > 0.05;
+      const slow = f.action?.type === 'support' ? 0.5 : 1;
+      const speed = f.speed() * (ctrl.dash && f.action?.type !== 'support' ? balance.dashMultiplier : 1) * slow;
+      if (moving) {
+        const nx = ctrl.moveX / Math.max(1, len), nz = ctrl.moveZ / Math.max(1, len);
+        f.pos.x += nx * speed * dt; f.pos.z += nz * speed * dt;
+        if (!ctrl.lockFace) {
+          let diff = Math.atan2(nx, nz) - f.facing;
+          diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+          f.facing += diff * Math.min(1, dt * 14);
+        }
+      }
+      if (ctrl.lockFace) f.facing = ctrl.faceYaw;
+      f.speedNow = moving ? speed : 0;
+      if (f.onGround && ctrl.jump) { f.velY = balance.jumpSpeed; f.onGround = false; }
+
+      const aim = () => { f.facing = ctrl.faceYaw; };
+      const busy = !!f.action;
+
+      // 左クリック
+      if (ctrl.attack && f.cd.attack <= 0 && !busy) { aim(); basicAttack(); }
+
+      if (!busy && f.transformed()) {
+        const skills = f.skillIds();
+        for (let i = 0; i < 3; i++) {
+          if (ctrl.skill?.[i] && skills[i] && f.cd['s' + i] <= 0) { aim(); useMove(skills[i], 's' + i); break; }
+        }
+        const sp = f.specialId();
+        if (ctrl.special && sp && f.cd.special <= 0) { aim(); useMove(sp, 'special'); }
+        if (ctrl.finisher && f.gauge >= balance.finisherGauge.max) {
+          aim();
+          f.gauge = 0;
+          f.invulnUntil = W.time + 0.4;
+          useMove(f.finisherId(), null, { finisher: true, bonus: f.form?.tier === 'alt' ? 1.15 : 1 });
+          if (f.isPlayer) W.hud?.notice(`必殺技！ ${data.moveById[f.finisherId()]?.name ?? ''}`);
+        }
+      }
+
+      // F：変身（生身のとき）
+      if (isRider && ctrl.transform && f.mode === 'human' && !busy) {
+        if (f.cd.transform > 0) { if (f.isPlayer) W.hud?.notice(`変身できるまで あと${Math.ceil(f.cd.transform)}秒`); }
+        else {
+          const w = f.weapon();
+          const cap = f.capsules[f.cIdx];
+          if (R.isArmamentFor(rider.id, w)) startTransform(w);
+          else if (R.canUseCapsule(rider.id, cap)) startTransform(cap);
+          else if (f.isPlayer) W.hud?.notice(f.capsules.length ? 'このカプセルは自分のベルトに合わない' : 'カプセルを持っていない');
+        }
+      }
+      // R：フォームチェンジ
+      if (isRider && ctrl.formChange && f.mode === 'rider' && !busy) {
+        if (f.cd.formChange > 0) { if (f.isPlayer) W.hud?.notice(`フォームチェンジまで あと${Math.ceil(f.cd.formChange)}秒`); }
+        else {
+          const w = f.weapon(), cap = f.capsules[f.cIdx];
+          const ok = (R.isArmamentFor(rider.id, w) && f.form.tier !== 'enhanced' && startFormChange(w))
+            || (R.canUseCapsule(rider.id, cap) && startFormChange(cap));
+          if (!ok && f.isPlayer) W.hud?.notice('チェンジに使えるカプセルがない');
+        }
+      }
+      // G：拾う・救助（ライダー） / 長押しで吸収（怪人）
+      if (isRider && ctrl.pickup && !busy) pickupOrRescue();
+      if (ctrl.useSupport && !busy && f.supports.length) {
+        const it = f.supports[f.sIdx];
+        f.action = { type: 'support', t: 0, dur: it.useTime ?? 0.5, item: it };
+      }
+    }
+    if (!isRider && !stunned && !f.forced && (!f.action || f.action.type === 'absorb')) updateAbsorb(dt, ctrl.absorbHold);
+
+    // 持ち物の切り替え
+    if (ctrl.cycleSupport && f.supports.length) f.sIdx = (f.sIdx + 1) % f.supports.length;
+    if (ctrl.weaponNext) f.wIdx = (f.wIdx + 1) % 2;
+    if (ctrl.capsuleSelect >= 0 && ctrl.capsuleSelect < f.capsules.length) f.cIdx = ctrl.capsuleSelect;
+
+    // 進化（怪人）
+    if (!isRider && f.step < 3 && !f.action && f.evolve >= R.evolveCost(balance, f.step)) {
+      f.action = { type: 'evolve', t: 0, dur: balance.evolveTime };
+      W.effects.crest(f, hex(kaijin.color), balance.evolveTime);
+    }
+
+    // 壁・地面・重力
+    resolveWalls(f.pos, f.pos.y, W.stage.boxes);
+    clampToMap(f.pos, W.stage.halfW, W.stage.halfD);
+    const ground = groundHeightAt(f.pos.x, f.pos.z, f.pos.y, W.stage.boxes);
+    f.velY -= balance.gravity * dt;
+    f.pos.y += f.velY * dt;
+    if (f.pos.y <= ground) { f.pos.y = ground; f.velY = 0; f.onGround = true; }
+    else if (f.pos.y > ground + 0.05) f.onGround = false;
+
+    syncModel(dt);
+  };
+
+  function useSupportNow(it) {
+    const i = f.supports.indexOf(it);
+    if (i < 0) return;
+    f.supports.splice(i, 1);
+    f.sIdx = Math.min(f.sIdx, Math.max(0, f.supports.length - 1));
+    if (it.heal) f.heal(it.heal);
+    if (it.shield) f.shield = Math.min(100, f.shield + it.shield);
+    if (it.speedMult) f.buffs.push({ until: W.time + it.duration, mult: { speed: it.speedMult }, keepOnDetransform: true });
+    if (it.gauge) R.addGauge(f, balance, it.gauge);
+    W.effects.ring(f.pos.x, f.pos.z, 1.6, 0x69f0ae);
+  }
+
+  function syncModel(dt) {
+    const key = `${f.mode}|${f.form?.id ?? ''}|${f.step}`;
+    if (key !== f.lookKey) {
+      f.lookKey = key;
+      if (f.mode === 'rider') model.setLook({ mode: 'rider', color: hex(f.form.look.color), accentColor: hex(f.form.look.accent), armor: !!f.form.look.armor });
+      else if (f.mode === 'kaijin') model.setLook({ mode: 'kaijin', color: hex(kaijin.color), accentColor: hex(kaijin.accent), hornsOn: true, scale: f.stage().scale });
+      else if (f.mode === 'human') model.setLook({ mode: 'human', accentColor: hex(rider.color) });
+      f.radius = 0.5 * (f.mode === 'kaijin' ? f.stage().scale : 1);
+      f.height = 2 * (f.mode === 'kaijin' ? f.stage().scale : 1);
+    }
+    model.root.position.copy(f.pos);
+    model.root.rotation.y = f.facing;
+    model.update(dt, f.speedNow, f.onGround);
+    if (bar && W.camera) {
+      const ratio = f.mode === 'rider' ? f.armor / f.armorMax : f.hp / f.maxHp;
+      const color = f.mode === 'rider' ? 0x4fc3f7 : (f.mode === 'kaijin' ? 0xef5350 : 0x66bb6a);
+      bar.set(ratio, color, f.pos.x, f.pos.y + f.height + 0.45, f.pos.z, W.camera);
+    }
+  }
+
+  // 生まれたときのカプセル（ライダーは自分の基本フォームを1つ持って始まる）
+  if (isRider && cfg.startCapsule !== false) f.give(W.items.makeCapsule(rider, rider.forms[0]));
+
+  f.respawn = (x, z) => {
+    Object.assign(f, {
+      alive: true, mode: isRider ? 'human' : 'kaijin', step: 1, evolve: 0, form: null, belt: null,
+      armor: 0, armorMax: 0, shield: 0, action: null, forced: null, buffs: [], stunUntil: 0, burnUntil: 0,
+      absorbSkill: null, lookKey: ''
+    });
+    f.maxHp = isRider ? balance.humanHp : R.kaijinHpMax(kaijin, firstStage);
+    f.hp = f.maxHp;
+    f.pos.set(x, 0, z); f.velY = 0;
+    model.root.visible = true;
+    if (bar) bar.group.visible = true;
+    if (isRider) f.give(W.items.makeCapsule(rider, rider.forms[0]));
+  };
+
+  f.dispose = () => { W.scene.remove(model.root); if (bar) W.scene.remove(bar.group); };
+  f.hostiles = () => hostilesOf(W, f);
+  return f;
+}

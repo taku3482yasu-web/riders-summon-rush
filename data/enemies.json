@@ -1,0 +1,4 @@
+[
+  { "id": "gaton", "name": "ゲートン", "hp": 40, "speed": 3.6, "damage": 6, "attackInterval": 1.4, "range": 1.6, "sight": 14, "color": "#7b1fa2", "scale": 0.75, "evolveValue": 15, "drop": 0.25 },
+  { "id": "gate_knight", "name": "ゲートナイト", "hp": 220, "speed": 3.0, "damage": 16, "attackInterval": 1.8, "range": 2.4, "sight": 10, "leash": 12, "color": "#311b92", "scale": 1.35, "evolveValue": 40, "drop": 1.0 }
+]

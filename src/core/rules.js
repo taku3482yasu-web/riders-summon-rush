@@ -1,0 +1,75 @@
+// ゲームの決まりごと（画面に関係しない計算）。Unity版でも同じ考え方で作り直せるように、Three.js を使わない。
+
+// 変身に使えるか：カプセルとベルト（ドライバー）の riderId が同じかどうかだけで決める
+export function canUseCapsule(driverId, capsule) {
+  return !!capsule && capsule.riderId === driverId;
+}
+
+// 装着武器か
+export function isArmamentFor(driverId, weapon) {
+  return !!weapon && weapon.type === 'armament' && weapon.riderId === driverId;
+}
+
+// 今のフォームで使う必殺技のID（強化・究極では finisherChange で変化）
+export function finisherFor(rider, form, chosenId) {
+  return form?.finisherChange?.[chosenId] ?? chosenId;
+}
+
+// 怪人の必殺技：完全体（4段階目）なら完全体版
+export function kaijinFinisherFor(kaijin, step, chosenBase) {
+  const f = kaijin.finishers.find(x => x.base === chosenBase) ?? kaijin.finishers[0];
+  return step >= 4 ? f.perfect : f.base;
+}
+
+// 怪人の固有技（進化で増える）：Q＝幼体、E＝成体、C＝上位体
+export function kaijinSkills(kaijin, step) {
+  return kaijin.stages.filter(s => s.skill && s.step <= step).map(s => s.skill);
+}
+
+// 変身のHP（フォームの段階とHP倍率から）
+export function riderArmorMax(balance, rider, form) {
+  const base = balance.riderHp[form.tier] ?? balance.riderHp.base;
+  return Math.round(base * rider.stats.hp * form.stats.hp);
+}
+
+export function kaijinHpMax(kaijin, stage) {
+  return Math.round(stage.hp * kaijin.roleStats.hp);
+}
+
+// ダメージの受け方。ライダーは「変身のHP」→（0になったら変身解除）、生身はHP、怪人はHP。
+// 戻り値：{ dealt, broke（変身が解けた）, died }
+export function applyDamage(f, amount) {
+  if (amount <= 0) return { dealt: 0, broke: false, died: false };
+  if (f.shield > 0) {
+    const s = Math.min(f.shield, amount);
+    f.shield -= s; amount -= s;
+    if (amount <= 0) return { dealt: s, broke: false, died: false };
+  }
+  if (f.mode === 'rider') {
+    const dealt = Math.min(f.armor, amount);
+    f.armor -= dealt;
+    return { dealt, broke: f.armor <= 0, died: false }; // あふれた分は生身に通さない
+  }
+  const dealt = Math.min(f.hp, amount);
+  f.hp -= dealt;
+  return { dealt, broke: false, died: f.hp <= 0 };
+}
+
+// 必殺技ゲージ
+export function addGauge(f, balance, amount) {
+  f.gauge = Math.min(balance.finisherGauge.max, f.gauge + amount);
+}
+
+// 進化に必要な量（上位体→完全体はゲージではなれない）
+export function evolveCost(balance, step) {
+  return balance.evolveCost[step - 1] ?? Infinity;
+}
+
+// 能力の倍率を、かかっている効果からまとめる
+export function combinedMult(buffs, key, now) {
+  let m = 1;
+  for (const b of buffs) if (b.until > now && b.mult?.[key] !== undefined) {
+    m = key === 'defense' ? Math.min(m, b.mult[key]) : m * b.mult[key];
+  }
+  return m;
+}

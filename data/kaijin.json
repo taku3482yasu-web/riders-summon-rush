@@ -1,0 +1,21 @@
+[
+  {
+    "id": "east_attack", "name": "妖族・攻撃型", "tribe": "east", "role": "attack",
+    "tribeTrait": "霧や夜の中で見つかりにくい（フェーズ4で天気と一緒に追加）",
+    "color": "#c62828", "accent": "#ffeb3b",
+    "roleStats": { "hp": 0.9, "attack": 1.2, "speed": 0 },
+    "stages": [
+      { "id": "east_attack_1", "name": "小鬼童子",   "step": 1, "hp": 180, "speed": 6.5, "scale": 0.9, "skill": "oni_kanabou" },
+      { "id": "east_attack_2", "name": "赤鬼童子",   "step": 2, "hp": 300, "speed": 6.0, "scale": 1.15, "skill": "oni_tosshin" },
+      { "id": "east_attack_3", "name": "鬼武者童子", "step": 3, "hp": 400, "speed": 5.5, "scale": 1.35, "skill": "oni_onibi" },
+      { "id": "east_attack_4", "name": "酒呑童子",   "step": 4, "hp": 550, "speed": 5.5, "scale": 1.6 }
+    ],
+    "finishers": [
+      { "base": "oni_kishin_kanabou", "perfect": "oni_ooeyama" },
+      { "base": "oni_onibi_ootama",   "perfect": "oni_onibi_senbon" },
+      { "base": "oni_hyakki_otakebi", "perfect": "oni_hyakki_yakou" }
+    ],
+    "defaultFinisher": "oni_kishin_kanabou",
+    "absorbMoves": { "weapon": "absorb_weapon", "heal": "absorb_heal", "support": "absorb_support", "capsule": "absorb_capsule", "npc": "absorb_npc" }
+  }
+]

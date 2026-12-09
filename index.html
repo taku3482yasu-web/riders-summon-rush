@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ライダーズサモンラッシュ（試作 フェーズ1）</title>
-  <meta name="claude:search" content="ライダーズサモンラッシュの試作版。トゥーン調の3D市街地を三人称で歩き回り、練習用ダミーにパンチとキックを当てる。ミニマップやHPバーのある対戦ゲーム風の画面。バトルロイヤル風アクションゲームのトレーニングモード。">
+  <title>ライダーズサモンラッシュ（試作 フェーズ2）</title>
+  <meta name="claude:search" content="ライダーズサモンラッシュの試作フェーズ2。サモンドライバーとカプセルで変身するライダー3人と吸収で進化する怪人で戦う、トゥーン調3Dのバトルロイヤル。NPCとのソロバトル、縮む安全エリア、ゲート、一般人の救助、トレーニングモード。">
   <link rel="stylesheet" href="style.css">
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
@@ -14,55 +14,138 @@
   <div id="game"></div>
 
   <!-- 対戦中の画面（HUD） -->
-  <div id="hud">
+  <div id="hud" class="hidden">
     <div id="hud-status" class="panel">
-      <div class="label">トレーニング</div>
-      <div id="status-text">ダミー撃破 0</div>
+      <div class="label" id="status-mode">バトル</div>
+      <div id="status-text"></div>
+      <div id="zone-text"></div>
     </div>
+    <div id="feed"></div>
     <div id="hud-notice"></div>
-    <canvas id="minimap" width="180" height="120"></canvas>
+    <canvas id="minimap" width="240" height="160"></canvas>
+
     <div id="hud-hp" class="panel">
       <div class="label" id="form-name">生身</div>
+      <div id="armor-row" class="hidden">
+        <div class="bar"><div id="armor-fill"></div></div>
+        <div id="armor-text" class="small"></div>
+      </div>
       <div class="bar"><div id="hp-fill"></div></div>
-      <div id="hp-text">100 / 100</div>
+      <div id="hp-text" class="small"></div>
+      <div id="shield-text" class="small shield"></div>
+      <div id="evo-row" class="hidden">
+        <div class="bar thin"><div id="evo-fill"></div></div>
+        <div id="evo-text" class="small"></div>
+      </div>
+      <div id="act-row" class="hidden">
+        <div class="bar thin"><div id="act-fill"></div></div>
+        <div id="act-text" class="small"></div>
+      </div>
     </div>
+
     <div id="hud-skills" class="panel">
-      <div class="slot" data-key="Q"><span>Q</span></div>
-      <div class="slot" data-key="E"><span>E</span></div>
-      <div class="slot" data-key="C"><span>C</span></div>
-      <div class="slot" data-key="X"><span>X</span></div>
+      <div class="slot"><span class="key">Q</span><div class="cd"></div><div class="num"></div><div class="name"></div></div>
+      <div class="slot"><span class="key">E</span><div class="cd"></div><div class="num"></div><div class="name"></div></div>
+      <div class="slot"><span class="key">C</span><div class="cd"></div><div class="num"></div><div class="name"></div></div>
+      <div class="slot special"><span class="key">X</span><div class="cd"></div><div class="num"></div><div class="name"></div></div>
       <div class="gauge"><div id="gauge-fill"></div></div>
-      <div class="hint">技はフェーズ2で追加</div>
+      <div class="hint" id="finisher-name"></div>
     </div>
+
     <div id="hud-items" class="panel">
-      <div class="label">武器</div>
-      <div>素手（パンチ・キック）</div>
+      <div class="label">武器（ホイールで切替）</div>
+      <div id="inv-weapons" class="invrow"></div>
+      <div class="label">カプセル（1〜3で選択・F 変身・R チェンジ）</div>
+      <div id="inv-capsules" class="invcol"></div>
+      <div class="label">サポート（Z 使う・4 切替）</div>
+      <div id="inv-supports" class="invcol"></div>
     </div>
+
     <div id="crosshair">＋</div>
+    <div id="prompt" class="panel hidden"></div>
+    <div id="spectate" class="panel hidden"></div>
     <div id="fallback-hint" class="panel hidden">右ボタンを押しながらマウスを動かすと視点が回る（Escで一時停止）</div>
   </div>
 
   <div id="damage-layer"></div>
 
-  <!-- 一時停止・遊び方 -->
-  <div id="overlay">
-    <div class="card">
+  <!-- ロビー -->
+  <div id="lobby" class="screen">
+    <div class="card wide">
       <h1>ライダーズサモンラッシュ</h1>
-      <p class="sub">試作 フェーズ1：市街地トレーニング</p>
-      <table>
-        <tr><td>移動</td><td>W A S D</td></tr>
-        <tr><td>視点</td><td>マウス</td></tr>
-        <tr><td>攻撃</td><td>左クリック</td></tr>
-        <tr><td>ジャンプ / ダッシュ</td><td>Space / Shift</td></tr>
-        <tr><td>視点切り替え（三人称・一人称）</td><td>V</td></tr>
-        <tr><td>練習用ダミーを出す</td><td>T</td></tr>
-        <tr><td>この画面</td><td>Esc</td></tr>
-      </table>
-      <button id="start-btn">クリックしてスタート</button>
-      <p class="note">ダミーには「動かない」「歩く」「攻撃してくる」の3種類がある</p>
+      <p class="sub">試作 フェーズ2：変身・怪人・NPCバトル</p>
+
+      <div class="row">
+        <div class="field"><div class="label">モード</div><div class="seg" id="sel-mode"></div></div>
+        <div class="field"><div class="label">名前</div><input id="in-name" maxlength="10" placeholder="あなた"></div>
+      </div>
+      <div class="row">
+        <div class="field"><div class="label">陣営</div><div class="seg" id="sel-side"></div></div>
+        <div class="field" id="field-rider"><div class="label">ライダー</div><div class="seg" id="sel-rider"></div></div>
+        <div class="field hidden" id="field-kaijin"><div class="label">怪人</div><div class="seg" id="sel-kaijin"></div></div>
+      </div>
+      <div id="char-desc" class="desc"></div>
+
+      <div id="rider-loadout">
+        <div class="label">固有技を3つ選ぶ（Q・E・C の順）</div>
+        <div class="chips" id="sel-skills"></div>
+        <div class="label">必殺技を1つ選ぶ（F を2回）</div>
+        <div class="chips" id="sel-finisher"></div>
+      </div>
+      <div id="kaijin-loadout" class="hidden">
+        <div class="label">必殺技を1つ選ぶ（固有技は進化で増える）</div>
+        <div class="chips" id="sel-kfinisher"></div>
+      </div>
+
+      <div class="row" id="battle-opts">
+        <div class="field"><div class="label">人数（あなた＋NPC）</div><div class="seg" id="sel-players"></div></div>
+        <div class="field"><div class="label">NPCの強さ</div><div class="seg" id="sel-diff"></div></div>
+        <div class="field"><div class="label">試合の長さ</div><div class="seg" id="sel-length"></div></div>
+      </div>
+
+      <button id="start-btn">出撃！</button>
+      <details class="keys">
+        <summary>操作方法</summary>
+        <table>
+          <tr><td>移動 / 視点</td><td>W A S D / マウス</td></tr>
+          <tr><td>攻撃（長押しで連続）</td><td>左クリック</td></tr>
+          <tr><td>ジャンプ / ダッシュ</td><td>Space / Shift</td></tr>
+          <tr><td>変身（カプセル・装着武器）</td><td>F</td></tr>
+          <tr><td>必殺技（ゲージ満タン）</td><td>F をすばやく2回</td></tr>
+          <tr><td>固有技 / フォーム専用技・吸収技</td><td>Q E C / X</td></tr>
+          <tr><td>フォームチェンジ</td><td>R</td></tr>
+          <tr><td>拾う・救助 / 吸収（怪人）</td><td>G / G 長押し</td></tr>
+          <tr><td>サポートを使う / 切り替え</td><td>Z / 4</td></tr>
+          <tr><td>カプセル選択 / 武器切り替え</td><td>1〜3 / ホイール</td></tr>
+          <tr><td>一人称・三人称</td><td>V</td></tr>
+          <tr><td>一時停止</td><td>Esc</td></tr>
+        </table>
+      </details>
     </div>
   </div>
 
+  <!-- 一時停止 -->
+  <div id="overlay" class="screen hidden">
+    <div class="card">
+      <h1>一時停止</h1>
+      <p class="sub" id="pause-sub"></p>
+      <button id="resume-btn">クリックして再開</button>
+      <p><button id="quit-btn" class="ghost">ロビーへ戻る</button></p>
+    </div>
+  </div>
+
+  <!-- 結果 -->
+  <div id="results" class="screen hidden">
+    <div class="card wide">
+      <h1 id="res-title">結果</h1>
+      <p class="sub" id="res-sub"></p>
+      <div class="tablewrap"><table id="res-table"></table></div>
+      <button id="again-btn">もう一度</button>
+      <p><button id="lobby-btn" class="ghost">ロビーへ</button></p>
+    </div>
+  </div>
+
+  <div id="error" class="hidden"></div>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>
