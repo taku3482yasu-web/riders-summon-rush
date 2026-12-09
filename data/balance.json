@@ -1,0 +1,16 @@
+{
+  "humanHp": 100,
+  "moveSpeed": 6.0,
+  "dashMultiplier": 1.6,
+  "jumpSpeed": 8.5,
+  "gravity": 24,
+  "punchDamage": 5,
+  "punchRange": 1.9,
+  "punchCooldown": 0.32,
+  "comboFinisherDamage": 9,
+  "finisherGauge": { "perSecond": 1, "dealt": 0.3, "taken": 0.2 },
+  "dummyHp": 120,
+  "dummyAttackDamage": 6,
+  "dummyAttackInterval": 2.0,
+  "respawnSeconds": 3
+}

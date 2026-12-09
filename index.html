@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ライダーズサモンラッシュ（試作 フェーズ1）</title>
+  <meta name="claude:search" content="ライダーズサモンラッシュの試作版。トゥーン調の3D市街地を三人称で歩き回り、練習用ダミーにパンチとキックを当てる。ミニマップやHPバーのある対戦ゲーム風の画面。バトルロイヤル風アクションゲームのトレーニングモード。">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <div id="game"></div>
+
+  <!-- 対戦中の画面（HUD） -->
+  <div id="hud">
+    <div id="hud-status" class="panel">
+      <div class="label">トレーニング</div>
+      <div id="status-text">ダミー撃破 0</div>
+    </div>
+    <div id="hud-notice"></div>
+    <canvas id="minimap" width="180" height="120"></canvas>
+    <div id="hud-hp" class="panel">
+      <div class="label" id="form-name">生身</div>
+      <div class="bar"><div id="hp-fill"></div></div>
+      <div id="hp-text">100 / 100</div>
+    </div>
+    <div id="hud-skills" class="panel">
+      <div class="slot" data-key="Q"><span>Q</span></div>
+      <div class="slot" data-key="E"><span>E</span></div>
+      <div class="slot" data-key="C"><span>C</span></div>
+      <div class="slot" data-key="X"><span>X</span></div>
+      <div class="gauge"><div id="gauge-fill"></div></div>
+      <div class="hint">技はフェーズ2で追加</div>
+    </div>
+    <div id="hud-items" class="panel">
+      <div class="label">武器</div>
+      <div>素手（パンチ・キック）</div>
+    </div>
+    <div id="crosshair">＋</div>
+    <div id="fallback-hint" class="panel hidden">右ボタンを押しながらマウスを動かすと視点が回る（Escで一時停止）</div>
+  </div>
+
+  <div id="damage-layer"></div>
+
+  <!-- 一時停止・遊び方 -->
+  <div id="overlay">
+    <div class="card">
+      <h1>ライダーズサモンラッシュ</h1>
+      <p class="sub">試作 フェーズ1：市街地トレーニング</p>
+      <table>
+        <tr><td>移動</td><td>W A S D</td></tr>
+        <tr><td>視点</td><td>マウス</td></tr>
+        <tr><td>攻撃</td><td>左クリック</td></tr>
+        <tr><td>ジャンプ / ダッシュ</td><td>Space / Shift</td></tr>
+        <tr><td>視点切り替え（三人称・一人称）</td><td>V</td></tr>
+        <tr><td>練習用ダミーを出す</td><td>T</td></tr>
+        <tr><td>この画面</td><td>Esc</td></tr>
+      </table>
+      <button id="start-btn">クリックしてスタート</button>
+      <p class="note">ダミーには「動かない」「歩く」「攻撃してくる」の3種類がある</p>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
