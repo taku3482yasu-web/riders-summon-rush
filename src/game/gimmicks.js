@@ -80,7 +80,7 @@ export function createGimmicks(W) {
     const targets = [...W.fighters, ...W.enemies.filter(x => !x.isProp && !x.hidden)];
     for (const t of targets) {
       if (!t.alive || Math.hypot(t.pos.x - e.pos.x, t.pos.z - e.pos.z) > radius + (t.radius ?? 0.5)) continue;
-      dealHit(W, owner, t, { damage, knock: 5 });
+      dealHit(W, owner, t, { damage, knock: 5, source: 'explosive_drum' });
     }
     // 周りのドラム缶も連鎖して爆発
     for (const o of props) {
@@ -130,7 +130,7 @@ export function createGimmicks(W) {
           if (!t.alive || t === e || t.isProp || t.hidden || t === e.pusher || e.hitSet.has(t)) continue;
           if (Math.abs(t.pos.y - e.pos.y) > 3 || Math.hypot(t.pos.x - e.pos.x, t.pos.z - e.pos.z) > e.radius + (t.radius ?? 0.5)) continue;
           e.hitSet.add(t);
-          dealHit(W, owner, t, { damage: e.def.damage, knock: 6, knockup: 0.4 });
+          dealHit(W, owner, t, { damage: e.def.damage, knock: 6, knockup: 0.4, source: e.variant ? 'heavy_machine' : 'boulder' });
           if (t.isBoss && e.def.stunsBoss) { t.stun(e.def.stunsBoss); W.announce(`${e.name}が ${t.name} に直撃！ ひるんだ！`); }
         }
       }

@@ -26,19 +26,21 @@ export function createEnemies(W) {
       e.model?.playHurt?.();
       const stop = Math.max(hit.stun ?? 0, hit.freeze ?? 0, hit.knockup ?? 0);
       if (stop) e.stunUntil = Math.max(e.stunUntil ?? 0, W.time + stop);
-      if (e.hp <= 0) killEnemy(e, hit.from);
+      if (e.mobile || e.kind === 'dummy') for (const k of ['freeze', 'stun', 'knockup', 'burn', 'slow', 'blind']) if (hit[k]) W.emit?.('status', { from: hit.from, to: e, status: k });
+      if (e.hp <= 0) killEnemy(e, hit.from, hit);
       return dealt;
     };
     list.push(e);
     return e;
   }
 
-  function killEnemy(e, by) {
+  function killEnemy(e, by, hit = null) {
     e.alive = false;
     if (e.model) W.scene.remove(e.model.root);
     if (e.mesh) W.scene.remove(e.mesh);
     W.scene.remove(e.bar.group);
     e.onDeath?.(by);
+    W.emit?.('kill', { by, target: e, hit });
     W.onEnemyDown?.(e, by);
   }
 
@@ -175,7 +177,7 @@ export function createEnemies(W) {
 
   function update(dt) {
     // ゲートからゲートンが出てくる
-    if (W.mode === 'battle') {
+    if (W.gatonSpawning ?? W.mode === 'battle') { // チャレンジでも出る。サバイバル・ボスラッシュは solo.js が出す
       spawnTimer -= dt;
       if (spawnTimer <= 0) {
         spawnTimer = W.balance.gatonSpawnInterval;

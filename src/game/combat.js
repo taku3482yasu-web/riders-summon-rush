@@ -55,6 +55,15 @@ export function dealHit(W, owner, target, hit) {
     if (m !== 1) h = { ...hit, damage: hit.damage * m };
   }
   const dealt = target.takeHit({ ...h, from: owner });
+  if (dealt > 0) {
+    W.emit?.('damage', { from: owner, to: target, amount: dealt, hit: h });
+    // 背後から：連打する技は、同じ相手に1回の技で1回だけ数える
+    if (owner?.isFighter && isBehind(owner, target) && !hit.cast?.behind?.has(target)) {
+      if (hit.cast) (hit.cast.behind ??= new Set()).add(target);
+      W.emit?.('backstab', { from: owner, to: target, hit: h });
+    }
+    if (hit.cast && !hit.cast.targets.has(target)) { hit.cast.targets.add(target); W.emit?.('castHit', { from: owner, cast: hit.cast, count: hit.cast.targets.size }); }
+  }
   if (dealt > 0 && owner) {
     if (owner.stats) owner.stats.damage += dealt;
     if (owner.isFighter && !hit.finisher && !hit.counter) addGauge(owner, W.balance, dealt * W.balance.finisherGauge.dealt);
@@ -118,7 +127,7 @@ export function fireProjectile(W, owner, o) {
     // 投げる武器：fuse 秒で爆発（地面や壁で止まって待つ）、sticky はくっつく、blindRadius は閃光
     fuse: o.fuse ?? 0, sticky: !!o.sticky, blindRadius: o.blindRadius ?? 0, blind: o.blind ?? 0, rest: false, stuck: null,
     falloff: !!o.falloff, sx: 0, sz: 0, range: o.range,
-    hit: { ...pickKeys(o, HIT_KEYS), damage: o.damage, finisher: o.finisher, knock: o.explode ? 4 : (o.knock ?? 1), projectile: true, backstabMult: o.backstabMult },
+    hit: { ...pickKeys(o, HIT_KEYS), damage: o.damage, finisher: o.finisher, knock: o.explode ? 4 : (o.knock ?? 1), projectile: true, backstabMult: o.backstabMult, move: o.move, kick: o.kick, cast: o.cast, source: o.source },
     mesh: W.effects.bullet(hex(o.color), size)
   };
   if (p.fuse && p.gravity) {
@@ -216,7 +225,8 @@ export function executeMove(W, f, moveIn, opts = {}) {
   if (bonusFx === 'lowHpBoost') mult *= 1 + 0.2 * (1 - f.healthRatio());
   const dmg = (move.damage ?? 0) * mult;
   const color = hex(move.color);
-  const hit = { ...pickKeys(move, HIT_KEYS), damage: dmg, finisher, knock: move.knock ?? (finisher ? 5 : 2) };
+  // move・kick・cast はできごと（チャレンジの判定）のため。cast：この1回で当たった相手
+  const hit = { ...pickKeys(move, HIT_KEYS), damage: dmg, finisher, knock: move.knock ?? (finisher ? 5 : 2), move: move.id, kick: !!move.kick, cast: { move: move.id, targets: new Set() } };
   if (bonusFx === 'bigKnock') hit.knock *= 2;
   if (bonusFx === 'backstab') hit.backstabMult = 1.2;
   if (bonusFx === 'slowOnHit') { hit.slow = 0.3; hit.slowTime = 3; }
@@ -566,7 +576,7 @@ export function addDeployable(W, owner, move, x, z, damage, color, mult = 1) {
     id: nextId++, kind, owner, team: owner.team, pos: new THREE.Vector3(x, y, z), facing: owner.facing,
     life: move.life ?? (kind === 'timebomb' ? (move.delay ?? 2) : 10), cd: kind === 'zone' ? 0 : 0.6, armed: 1, damage,
     radius: move.radius ?? 3, size, color, mesh: g, height, alive: true, seen: new Set(),
-    zone: move.zone ? { ...move.zone, dps: (move.zone.dps ?? 0) * mult } : null,
+    zone: move.zone ? { ...move.zone, dps: (move.zone.dps ?? 0) * mult } : null, move: move.id,
     stun: move.stun, knockup: move.knockup, speed: move.speed ?? 0
   };
   if (kind === 'wall' || kind === 'clone') {
@@ -744,7 +754,7 @@ function updateDeployable(W, d, dt) {
       if (t) {
         d.facing = Math.atan2(t.pos.x - d.pos.x, t.pos.z - d.pos.z);
         d.mesh.rotation.y = d.facing;
-        fireProjectile(W, d.owner, { from: d, facing: d.facing, damage: d.damage, speed: 36, range: 20, color: d.color, size: 0.15 });
+        fireProjectile(W, d.owner, { from: d, facing: d.facing, damage: d.damage, speed: 36, range: 20, color: d.color, size: 0.15, source: d.kind, move: d.move });
         d.cd = 0.6;
       }
       return;
@@ -753,7 +763,7 @@ function updateDeployable(W, d, dt) {
       if (d.armed > 0) return;
       const t = nearestHostile(W, d, 1.6, false);
       if (!t) return;
-      areaHit(W, d.owner, d.pos.x, d.pos.z, d.radius, { damage: d.damage, knock: 4 });
+      areaHit(W, d.owner, d.pos.x, d.pos.z, d.radius, { damage: d.damage, knock: 4, source: d.kind, move: d.move });
       W.effects.ring(d.pos.x, d.pos.z, d.radius, d.color);
       return true;
     }
@@ -763,7 +773,7 @@ function updateDeployable(W, d, dt) {
       const dx = t.pos.x - d.pos.x, dz = t.pos.z - d.pos.z, dist = Math.hypot(dx, dz);
       d.facing = Math.atan2(dx, dz);
       if (dist > 1.3) { d.pos.x += (dx / dist) * 5 * dt; d.pos.z += (dz / dist) * 5 * dt; }
-      else if (d.cd <= 0) { dealHit(W, d.owner, t, { damage: d.damage }); d.cd = 1; }
+      else if (d.cd <= 0) { dealHit(W, d.owner, t, { damage: d.damage, source: d.kind, move: d.move }); d.cd = 1; }
       resolveWalls(d.pos, 0, W.stage.boxes, 0.4);
       d.mesh.position.set(d.pos.x, 0, d.pos.z);
       d.mesh.rotation.y = d.facing;
@@ -780,20 +790,20 @@ function updateDeployable(W, d, dt) {
         if (z.slow && t.applySlow) t.applySlow(z.slow, 0.7);
         if (z.slip && t.isFighter) t.slipUntil = W.time + 0.7;
         if (z.grab && dist > 0.8) { t.pos.x += ((d.pos.x - t.pos.x) / dist) * z.grab; t.pos.z += ((d.pos.z - t.pos.z) / dist) * z.grab; }
-        if (z.dps) dealHit(W, d.owner, t, { damage: z.dps * 0.5, knock: 0 });
+        if (z.dps) dealHit(W, d.owner, t, { damage: z.dps * 0.5, knock: 0, source: d.kind, move: d.move });
       }
       return;
     }
     case 'web': {
       const t = nearestHostile(W, d, d.radius, false);
       if (!t) return;
-      dealHit(W, d.owner, t, { damage: 0, stun: d.stun ?? 1.5, knock: 0 });
+      dealHit(W, d.owner, t, { damage: 0, stun: d.stun ?? 1.5, knock: 0, source: d.kind, move: d.move });
       W.effects.ring(d.pos.x, d.pos.z, d.radius, d.color, 0.4);
       return true;
     }
     case 'timebomb': {
       if (d.life > dt) { d.mesh.children[1] && (d.mesh.children[1].rotation.z -= dt * 6); return; }
-      areaHit(W, d.owner, d.pos.x, d.pos.z, d.radius, { damage: d.damage, knock: 4 });
+      areaHit(W, d.owner, d.pos.x, d.pos.z, d.radius, { damage: d.damage, knock: 4, source: d.kind, move: d.move });
       W.effects.ring(d.pos.x, d.pos.z, d.radius, d.color, 0.6);
       return true;
     }
@@ -805,7 +815,7 @@ function updateDeployable(W, d, dt) {
       for (const t of hostilesOf(W, d.owner)) {
         if (d.seen.has(t) || Math.hypot(t.pos.x - d.pos.x, t.pos.z - d.pos.z) > d.radius + (t.radius ?? 0.5)) continue;
         d.seen.add(t);
-        dealHit(W, d.owner, t, { damage: d.damage, knockup: d.knockup, stun: d.stun, knock: 1 });
+        dealHit(W, d.owner, t, { damage: d.damage, knockup: d.knockup, stun: d.stun, knock: 1, source: d.kind, move: d.move });
       }
       return;
     }

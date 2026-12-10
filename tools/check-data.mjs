@@ -3,6 +3,7 @@
 // 問題がなければ「問題なし」、あれば一覧を出して終了コード1で終わる
 import fs from 'fs';
 import path from 'path';
+import { GOAL_TYPES, REQUIRE_KEYS, STAR_TYPES } from '../src/core/challenge.js';
 
 const root = process.cwd();
 const L = (n) => JSON.parse(fs.readFileSync(path.join(root, 'data', `${n}.json`), 'utf8'));
@@ -126,7 +127,33 @@ for (const c of challenges) {
   if (s.kaijinId && s.kaijinId !== 'any' && !kaijinIds.has(s.kaijinId)) ng(`${c.id}：怪人 ${s.kaijinId} がいない`);
   for (const id of s.skills ?? []) if (!moveById[id]) ng(`${c.id}：技 ${id} がない`);
   if (s.area && !stages.find(x => x.id === s.stage)?.areas.some(a => a.id === s.area)) ng(`${c.id}：エリア ${s.area} がない`);
+  // 判定（4-11）：src/core/challenge.js が知っている形だけ
+  const g = c.goal ?? {};
+  if (!['rider', 'kaijin'].includes(s.side)) ng(`${c.id}：setup.side が rider / kaijin ではない`);
+  if (!GOAL_TYPES.includes(g.type)) ng(`${c.id}：goal.type ${g.type} は判定できない（${GOAL_TYPES.join(' / ')}）`);
+  for (const k of Object.keys(g.require ?? {})) if (!REQUIRE_KEYS.includes(k)) ng(`${c.id}：goal.require.${k} は判定できない`);
+  if (['kill', 'destroy', 'rescue', 'status', 'backstab', 'multiHit', 'absorb'].includes(g.type) && !(g.count > 0)) ng(`${c.id}：goal.count がない`);
+  if (g.type === 'damage' && !(g.amount > 0)) ng(`${c.id}：goal.amount がない`);
+  if (g.type === 'route') for (const cp of g.checkpoints ?? []) if (!stages.find(x => x.id === s.stage)?.areas.some(a => a.id === cp)) ng(`${c.id}：チェックポイント ${cp} のエリアがない`);
+  if (g.target && !['enemy', 'kaijin', 'rider', 'boss', 'gate', 'dummy', 'any'].includes(g.target) && !enemies.some(e => e.id === g.target)) ng(`${c.id}：goal.target ${g.target} がない`);
+  if (s.boss && !bossIds.has(s.boss)) ng(`${c.id}：ボス ${s.boss} がない`);
+  for (const w of s.weapons ?? []) if (!items.weapons.some(x => x.id === w)) ng(`${c.id}：武器 ${w} がない`);
+  for (const f of s.capsules ?? []) if (!riders.find(r => r.id === s.riderId)?.forms.some(x => x.id === f && x.tier !== 'ultimate')) ng(`${c.id}：カプセル ${f} がそのライダーのフォームにない`);
+  if (s.skills && (s.skills.length !== 3 || !s.skills.every(id => riders.find(r => r.id === s.riderId)?.skills.includes(id)))) ng(`${c.id}：setup.skills はそのライダーの固有技3つ`);
+  if (!(c.timeLimit > 0)) ng(`${c.id}：timeLimit がない`);
+  if (!Array.isArray(c.stars) || c.stars.length !== 3) ng(`${c.id}：星の条件が3つではない`);
+  for (const st of c.stars ?? []) if (!STAR_TYPES.includes(st.type)) ng(`${c.id}：星の条件 ${st.type} は判定できない`);
 }
+// ソロ限定モードの数値（balance.solo）
+const solo = balance.solo ?? {};
+if (!solo.bossRush || !solo.survival || !solo.challenge) ng('balance.json に solo.bossRush / survival / challenge がない');
+for (const id of solo.bossRush?.order ?? []) if (!bossIds.has(id)) ng(`solo.bossRush.order：ボス ${id} がない`);
+for (const id of solo.bossRush?.restSupports ?? []) if (!items.supports.some(x => x.id === id)) ng(`solo.bossRush.restSupports：${id} がない`);
+for (const k of ['normal', 'hard']) if (!solo.bossRush?.difficulty?.[k]) ng(`solo.bossRush.difficulty.${k} がない`);
+for (const [sid, aid] of Object.entries(solo.survival?.areas ?? {})) if (!stages.find(x => x.id === sid)?.areas.some(a => a.id === aid)) ng(`solo.survival.areas：${sid} のエリア ${aid} がない`);
+if (solo.challenge?.weather && !balance.weather.some(w => w.id === solo.challenge.weather)) ng(`solo.challenge.weather：天気 ${solo.challenge.weather} がない`);
+const RULE = /^(challenge_\d+stars|challenge_kaijin_\d+|bossrush_clear|bossrush_hard|survival_wave\d+)$/;
+for (const k of Object.keys(customize.unlockRules)) if (!RULE.test(k)) ng(`解放条件 ${k} は記録から判定できない（src/core/save.js の unlockMet）`);
 for (const group of ['se', 'bgm', 'standby', 'henshin']) for (const [id, file] of Object.entries(audio[group])) if (!has(file)) ng(`音がない：${group}.${id} → ${file}`);
 if (!balance.ultimate || !balance.boss || !balance.weather) ng('balance.json に ultimate / boss / weather がない');
 

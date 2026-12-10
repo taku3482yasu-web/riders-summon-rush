@@ -1,6 +1,7 @@
 // 対戦中の画面表示（HP・変身のHP・技・持ち物・ミニマップ・お知らせ・撃破ログ・ダメージの数字）
 import * as THREE from 'three';
 import { formLabel } from '../core/rules.js';
+import { SOLO_LABEL } from '../core/solo.js';
 
 const ACTION_NAME = { transform: '変身中', formChange: 'フォームチェンジ中', evolve: '進化中', support: 'アイテム使用中', absorb: '吸収中' };
 
@@ -127,8 +128,11 @@ export function createHud(data) {
   function update(dt, W, f, info) {
     const b = W.balance;
     // 左上
-    setText(el.mode, 'mode', (W.mode === 'battle' ? 'バトル' : 'トレーニング') + (W.weather ? `　天気：${W.weather.name}` : ''));
-    if (W.mode === 'battle') {
+    setText(el.mode, 'mode', (SOLO_LABEL[W.mode] ?? (W.mode === 'battle' ? 'バトル' : 'トレーニング')) + (W.weather ? `　天気：${W.weather.name}` : ''));
+    if (info.solo) { // ソロ限定モード：進みぐあいと時間（src/game/solo.js の hud）
+      setText(el.status, 'status', info.solo[0] ?? '');
+      setText(el.zone, 'zone', info.solo[1] ?? '');
+    } else if (W.mode === 'battle') {
       setText(el.status, 'status', `残り ${info.alive}人　撃破 ${W.player.stats.kills}　救助 ${W.player.stats.rescued}`);
       const z = W.zone?.state;
       let zt = '';

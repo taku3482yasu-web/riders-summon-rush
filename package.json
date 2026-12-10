@@ -1,0 +1,13 @@
+{
+  "name": "riders-summon-rush",
+  "private": true,
+  "type": "module",
+  "description": "ライダーズサモンラッシュ（試作）。ゲームはブラウザで index.html を開く。ここはテスト用（node）",
+  "scripts": {
+    "check": "node tools/check-data.mjs",
+    "test": "node tools/check-data.mjs && node tools/sim-match.mjs"
+  },
+  "devDependencies": {
+    "three": "0.160.0"
+  }
+}

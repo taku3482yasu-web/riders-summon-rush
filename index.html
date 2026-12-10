@@ -91,13 +91,20 @@
 
       <div id="loadout-sum" class="loadout-sum"></div>
 
-      <div class="row">
+      <div class="row" id="stage-row">
         <div class="field"><div class="label">ステージ</div><div class="seg" id="sel-stage"></div></div>
       </div>
       <div class="row" id="battle-opts">
         <div class="field"><div class="label">人数（あなた＋NPC）</div><div class="seg" id="sel-players"></div></div>
         <div class="field"><div class="label">NPCの強さ</div><div class="seg" id="sel-diff"></div></div>
         <div class="field"><div class="label">試合の長さ</div><div class="seg" id="sel-length"></div></div>
+      </div>
+
+      <!-- ソロ限定モード（ボスラッシュ・怪人サバイバル・チャレンジ） -->
+      <div id="solo-box" class="hidden">
+        <div class="row" id="solo-diff-row"><div class="field"><div class="label">難しさ</div><div class="seg" id="sel-solo-diff"></div></div></div>
+        <div id="solo-challenges" class="ch-list"></div>
+        <div id="solo-info" class="desc"></div>
       </div>
 
       <div id="online-box" class="hidden">
@@ -183,6 +190,7 @@
     <div class="card wide">
       <h1 id="res-title">結果</h1>
       <p class="sub" id="res-sub"></p>
+      <div id="res-solo" class="res-solo hidden"></div>
       <div class="tablewrap"><table id="res-table"></table></div>
       <button id="again-btn">もう一度</button>
       <p><button id="lobby-btn" class="ghost">ロビーへ</button></p>

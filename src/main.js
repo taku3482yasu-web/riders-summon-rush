@@ -11,7 +11,8 @@ import { hostRoom, joinRoom, fixProfile } from './net/room.js';
 import { createHostNet } from './net/hostnet.js';
 import { createClientView } from './net/clientview.js';
 import { createCustomize } from './ui/customize.js';
-import { loadSave } from './core/save.js';
+import { loadSave, writeSave, recordSolo, unlockedItems, totalStars } from './core/save.js';
+import { SOLO_LABEL, timeText } from './core/solo.js';
 
 const $ = (id) => document.getElementById(id);
 const showError = (text) => {
@@ -205,12 +206,44 @@ function showResults(res) {
   const won = p.place === 1;
   $('res-title').textContent = won ? '優勝！ サモンラッシュ制覇！' : (p.place ? `${p.place}位` : '途中で終了');
   $('res-sub').textContent = `試合時間 ${Math.floor(res.time / 60)}分${Math.floor(res.time % 60)}秒　撃破 ${p.kills}　救助 ${p.rescued}　吸収 ${p.absorbed}`;
+  $('res-solo').classList.add('hidden');
+  if (res.solo && !online()) showSoloResult(res.solo, p);
   const rows = res.list.map(r => `<tr class="${r.isPlayer ? 'me' : ''}"><td>${r.place ? r.place + '位' : '生存'}</td><td>${escapeHtml(r.name)}${r.human ? '' : ' <small>NPC</small>'}</td><td>${escapeHtml(r.kind)}</td><td>${r.kills}</td><td>${r.damage}</td><td>${r.rescued}</td><td>${r.absorbed}</td></tr>`).join('');
   $('res-table').innerHTML = `<tr><th>順位</th><th>名前</th><th>キャラ</th><th>撃破</th><th>ダメージ</th><th>救助</th><th>吸収</th></tr>${rows}`;
   $('again-btn').textContent = online() ? '部屋に戻る' : 'もう一度';
   $('lobby-btn').textContent = online() ? '部屋を出る' : 'ロビーへ';
   $('results').classList.remove('hidden');
   if (isHost()) room.publish();
+}
+// ソロ限定モードの結果：記録をセーブに入れ、新しく解放したものを見せる
+function showSoloResult(r, p) {
+  const got = recordSolo(store.save, data, r);
+  writeSave(store.storage, data, store.save);
+  const rec = store.save.records;
+  const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
+  let title, sub;
+  if (r.mode === 'bossrush') {
+    const diff = r.difficulty === 'hard' ? 'むずかしい' : 'ふつう';
+    title = r.cleared ? `ボスラッシュ クリア！（${diff}）` : `ボスラッシュ失敗…（${diff}）`;
+    sub = r.cleared ? `クリアタイム ${timeText(r.time)}　最高 ${timeText(rec.bossRushBest[r.difficulty])}` : `${r.defeated} / ${r.total}体まで倒した　（${r.failed ?? ''}）`;
+  } else if (r.mode === 'survival') {
+    title = `怪人サバイバル：第${r.wave}波まで到達！`;
+    sub = `${timeText(r.time)}生き残った　最高 ${rec.survivalBestWave}波`;
+  } else {
+    title = r.cleared ? `「${r.name}」クリア！ ${stars(r.stars)}` : `「${r.name}」失敗…`;
+    sub = `${r.progress}　${r.cleared ? `タイム ${timeText(r.time)}` : `（${r.failed ?? ''}）`}　記録 ${stars(rec.challengeStars[r.challengeId] ?? 0)}　星の合計 ${totalStars(store.save)}`;
+  }
+  $('res-title').textContent = title;
+  $('res-sub').textContent = `${sub}　撃破 ${p.kills}`;
+  const lines = [];
+  if (got.best) lines.push('<b>記録更新！</b>');
+  for (const u of got.unlocks) {
+    const items = unlockedItems(data, u.key);
+    lines.push(`解放：${escapeHtml(u.text)}${items.length ? ` → ${items.map(escapeHtml).join('・')}` : ''}`);
+  }
+  for (const t of got.titles) lines.push(`称号「${escapeHtml(t.name)}」を手に入れた`);
+  $('res-solo').innerHTML = lines.join('<br>');
+  $('res-solo').classList.toggle('hidden', !lines.length);
 }
 const escapeHtml = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -240,7 +273,7 @@ input.state.onActiveChange = (active) => {
   if (screen !== 'play') return;
   $('overlay').classList.toggle('hidden', active);
   $('pause-title').textContent = '一時停止';
-  $('pause-sub').textContent = online() ? 'オンライン中は試合が止まらないので注意！' : (lastConfig?.mode === 'battle' ? 'NPCも止まっているぜ' : 'トレーニング中');
+  $('pause-sub').textContent = online() ? 'オンライン中は試合が止まらないので注意！' : (lastConfig?.mode === 'battle' ? 'NPCも止まっているぜ' : SOLO_LABEL[lastConfig?.mode] ? `${SOLO_LABEL[lastConfig.mode]}（タイムも止まっている）` : 'トレーニング中');
   $('quit-btn').textContent = online() ? (isHost() ? '試合を終わらせる（全員）' : '部屋を出る') : 'ロビーへ戻る';
   $('fallback-hint').classList.toggle('hidden', !(active && input.state.fallback));
 };

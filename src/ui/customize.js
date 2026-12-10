@@ -27,9 +27,16 @@ export function createCustomize(data, store, { onDone }) {
     const s = document.createElement('div');
     s.className = 'seg';
     for (const x of list) {
-      if (!isUnlocked(x, S())) continue;
       const b = document.createElement('button');
       b.type = 'button';
+      if (!isUnlocked(x, S()) && get() !== x.id) { // まだ使えない：解放条件を見せる（ソロ限定モードで解放）
+        b.className = 'locked';
+        b.disabled = true;
+        b.innerHTML = `🔒${esc(x.name)}`;
+        b.title = `解放条件：${C.unlockRules?.[x.unlock] ?? x.unlock}`;
+        s.appendChild(b);
+        continue;
+      }
       b.className = get() === x.id ? 'on' : '';
       b.innerHTML = esc(x.name) + lockNote(x);
       if (x.desc) b.title = x.desc;
@@ -126,7 +133,7 @@ export function createCustomize(data, store, { onDone }) {
     form.appendChild(text('名前（対戦中は頭の上に出る）', C.character.nameMax ?? 10, () => c.name, v => { c.name = v; }));
     const rnd = document.createElement('button');
     rnd.type = 'button'; rnd.className = 'ghost cc-random'; rnd.textContent = '🎲 おまかせ';
-    rnd.onclick = () => { S().characters[S().current] = randomCharacter(data, Math.random, c.name); changed(); };
+    rnd.onclick = () => { S().characters[S().current] = randomCharacter(data, Math.random, c.name, S()); changed(); };
     form.appendChild(rnd);
     const L = C.character;
     form.appendChild(seg('体型', L.body, () => c.body, v => { c.body = v; }));

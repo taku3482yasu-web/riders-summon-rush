@@ -1,6 +1,9 @@
 // ロビー：モード・陣営・ライダー（または怪人）・ステージ・人数・強さを選ぶ
 // 名前・見た目・技の付け替え・決め台詞はキャラクリ（ui/customize.js）で。ここは中身を見せるだけ
-import { currentCharacter, riderSettingsOf, kaijinSettingsOf, lookOf } from '../core/save.js';
+// ソロ限定モード（ボスラッシュ・怪人サバイバル・チャレンジ）の難しさ・お題選びと記録もここ
+import { currentCharacter, riderSettingsOf, kaijinSettingsOf, lookOf, totalStars } from '../core/save.js';
+import { isSoloMode, survivalArea, challengeChoice, timeText } from '../core/solo.js';
+import { starText, requireText } from '../core/challenge.js';
 const KEY = 'rsr-lobby-v2';
 
 // handlers = { onStart(cfg), onHost(cfg), onJoin(cfg, code), onBackRoom(cfg), onCustom(tab, riderId, kaijinId) }
@@ -18,8 +21,11 @@ export function createLobby(data, handlers, store = null) {
     mode: 'battle', name: '', side: 'rider', riderId: firstRider.id, kaijinId: data.kaijin[0].id,
     skills: [...firstRider.defaultSkills], finisher: firstRider.defaultFinisher,
     kaijinFinisher: data.kaijin[0].defaultFinisher, kaijinPattern: 'none', players: 8, difficulty: 'normal', short: false, stageId: data.stages[0].id,
+    soloDifficulty: 'normal', challengeId: data.challenges?.[0]?.id ?? null,
     ...saved
   };
+  if (!data.challengeById?.[cfg.challengeId]) cfg.challengeId = data.challenges?.[0]?.id ?? null;
+  if (!['normal', 'hard'].includes(cfg.soloDifficulty)) cfg.soloDifficulty = 'normal';
   if (cfg.stageId !== 'random' && !data.stages.some(s => s.id === cfg.stageId)) cfg.stageId = data.stages[0].id;
   // 保存されていた値が今のデータと合わないときは初期値に戻す
   if (!data.riderById[cfg.riderId]) cfg.riderId = firstRider.id;
@@ -79,7 +85,7 @@ export function createLobby(data, handlers, store = null) {
 
   function render() {
     fromSave();
-    seg('sel-mode', [['battle', 'バトル（NPC）'], ['online', 'オンライン'], ['training', 'トレーニング']], () => cfg.mode, v => cfg.mode = v);
+    seg('sel-mode', [['battle', 'バトル（NPC）'], ['online', 'オンライン'], ['training', 'トレーニング'], ['bossrush', 'ボスラッシュ'], ['survival', '怪人サバイバル'], ['challenge', 'チャレンジ']], () => cfg.mode, v => cfg.mode = v);
     seg('sel-side', [['rider', 'ライダー'], ['kaijin', '怪人']], () => cfg.side, v => cfg.side = v);
     riderButtons();
     // 怪人は「種族 → 型」の2段で選ぶ
@@ -100,7 +106,11 @@ export function createLobby(data, handlers, store = null) {
     $('field-rider').classList.toggle('hidden', !isRider);
     $('field-kaijin').classList.toggle('hidden', isRider);
 
-    $('battle-opts').classList.toggle('hidden', cfg.mode === 'training');
+    const solo = isSoloMode(cfg.mode);
+    $('battle-opts').classList.toggle('hidden', cfg.mode === 'training' || solo);
+    $('stage-row').classList.toggle('hidden', cfg.mode === 'challenge'); // チャレンジはお題でステージが決まっている
+    $('solo-box').classList.toggle('hidden', !solo);
+    if (solo) renderSolo();
     const online = cfg.mode === 'online';
     $('online-box').classList.toggle('hidden', !online);
     $('online-new').classList.toggle('hidden', inRoom);
@@ -129,7 +139,60 @@ export function createLobby(data, handlers, store = null) {
     const ready = !isRider || cfg.skills.length === 3;
     $('start-btn').disabled = !ready;
     $('btn-host').disabled = $('btn-join').disabled = $('btn-back-room').disabled = busy || !ready;
-    $('start-btn').textContent = ready ? '出撃！' : `固有技をあと${3 - cfg.skills.length}つ選んでね`;
+    $('start-btn').textContent = ready ? (solo ? '挑戦！' : '出撃！') : `固有技をあと${3 - cfg.skills.length}つ選んでね`;
+  }
+
+  // ── ソロ限定モード ──
+  const rec = () => store?.save?.records;
+  const stars = (n, max = 3) => '★'.repeat(n) + '☆'.repeat(Math.max(0, max - n));
+  function renderSolo() {
+    const r = rec();
+    $('solo-diff-row').classList.toggle('hidden', cfg.mode !== 'bossrush');
+    $('solo-challenges').classList.toggle('hidden', cfg.mode !== 'challenge');
+    const B = data.balance.solo ?? {};
+    let html = '';
+    if (cfg.mode === 'bossrush') {
+      seg('sel-solo-diff', [['normal', 'ふつう'], ['hard', 'むずかしい']], () => cfg.soloDifficulty, v => cfg.soloDifficulty = v);
+      const names = (B.bossRush?.order ?? []).map(id => data.enemyById[id]?.name).filter(Boolean);
+      html = `<b>ボスラッシュ</b>（ソロ限定）：${names.map(esc).join(' → ')} を連続で倒す。最初から変身した状態（ライダーは基本と別フォームのカプセル、怪人は成体）。ボスの間に休憩があり、回復アイテムと強化カプセルが落ちる。` +
+        `<br>最高タイム：ふつう ${timeText(r?.bossRushBest.normal)}　むずかしい ${timeText(r?.bossRushBest.hard)}`;
+    } else if (cfg.mode === 'survival') {
+      const st = cfg.stageId === 'random' ? null : data.stages.find(s => s.id === cfg.stageId);
+      const area = st ? survivalArea(B.survival, st) : null;
+      html = `<b>怪人サバイバル</b>（ソロ限定）：${area ? `${esc(st.name)}の「${esc(area.name)}」` : 'ランダムなステージの1エリア'}だけで戦う。波ごとに敵が増え、ゲートナイトも混ざる。${B.survival?.bossEvery ?? 10}波ごとにボス。ライダーは生身から。生身で倒されたら終わり。` +
+        `<br>最高：${r?.survivalBestWave ?? 0}波${st && r?.survivalStageWave[st.id] ? `（このステージ ${r.survivalStageWave[st.id]}波）` : ''}`;
+    } else {
+      challengeList();
+      const ch = data.challengeById[cfg.challengeId];
+      if (ch) {
+        const c = challengeChoice(ch, cfg, data);
+        const who = c.side === 'rider' ? `ライダー：${esc(data.riderById[c.riderId].name)}${ch.setup.riderId === 'any' ? '（ロビーで選んだライダー）' : ''}`
+          : `怪人：${esc(data.kaijinById[c.kaijinId].name)}${ch.setup.kaijinId === 'any' ? '（ロビーで選んだ系統）' : ''}`;
+        const req = requireText(ch.goal.require);
+        html = `<b>${esc(ch.name)}</b>：${esc(ch.desc)}<br>${esc(data.stages.find(s => s.id === ch.setup.stage)?.name ?? '')}　${who}　制限時間 ${timeText(ch.timeLimit, false)}` +
+          (req.length ? `<br>条件：${req.map(esc).join('・')}` : '') +
+          `<br>星：${ch.stars.map((s, i) => `${'★'.repeat(i + 1)} ${esc(starText(s))}`).join('　')}` +
+          `<br>記録：${stars(r?.challengeStars[ch.id] ?? 0)}　最速 ${timeText(r?.challengeBest[ch.id])}`;
+      }
+    }
+    $('solo-info').innerHTML = html;
+  }
+  function challengeList() {
+    const box = $('solo-challenges');
+    const r = rec();
+    box.innerHTML = `<div class="label">お題（星 ${store?.save ? totalStars(store.save) : 0} / ${data.challenges.length * 3}）</div>`;
+    const grid = document.createElement('div');
+    grid.className = 'ch-grid';
+    data.challenges.forEach((ch, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'ch-btn' + (cfg.challengeId === ch.id ? ' on' : '');
+      b.innerHTML = `<small>${i + 1}</small> ${esc(ch.name)}<span>${stars(r?.challengeStars[ch.id] ?? 0)}</span>`;
+      b.title = ch.desc;
+      b.onclick = () => { cfg.challengeId = ch.id; render(); };
+      grid.appendChild(b);
+    });
+    box.appendChild(grid);
   }
 
   const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -138,7 +201,15 @@ export function createLobby(data, handlers, store = null) {
     fromSave();
     const { look, ...keep } = cfg; // ロビーの保存は選んだものだけ（見た目はキャラクリのセーブ）
     try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch { /* 保存できなくても遊べる */ }
-    return { ...cfg, skills: [...cfg.skills] };
+    const out = { ...cfg, skills: [...cfg.skills] };
+    // チャレンジでキャラが決まっているときは、そのキャラのキャラクリの設定で（ロビーの選択は変えない）
+    const ch = cfg.mode === 'challenge' ? data.challengeById[cfg.challengeId] : null;
+    if (ch && store?.save) {
+      const c = challengeChoice(ch, cfg, data);
+      const rs = riderSettingsOf(store.save, data, c.riderId), ks = kaijinSettingsOf(store.save, data, c.kaijinId);
+      Object.assign(out, c, { skills: [...rs.skills], finisher: rs.finisher, kaijinFinisher: ks.finisher, kaijinPattern: ks.pattern, look: lookOf(store.save, data, c.riderId, c.kaijinId) });
+    }
+    return out;
   };
   $('start-btn').onclick = () => onStart(save());
   $('btn-host').onclick = () => handlers.onHost(save());

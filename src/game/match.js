@@ -1,4 +1,4 @@
-// 1試合ぶんの世界（W）を作って動かす。バトル（最後の1人まで）とトレーニングの2つ。
+// 1試合ぶんの世界（W）を作って動かす。バトル（最後の1人まで）・トレーニング・ソロ限定モード（ボスラッシュ・怪人サバイバル・チャレンジ）
 import * as THREE from 'three';
 import { buildStage, areaAt } from '../render/world.js';
 import { createEffects } from '../render/effects.js';
@@ -18,6 +18,9 @@ import { createAimMarker } from '../render/aimmarker.js';
 import { inRect } from '../render/world.js';
 import { insideAnyBox } from '../core/physics.js';
 import { capsuleForms } from '../core/rules.js';
+import { createEvents } from '../core/events.js';
+import { isSoloMode, challengeChoice } from '../core/solo.js';
+import { createSolo } from './solo.js';
 
 const BOT_NAMES = ['アカツキ', 'シグレ', 'ハヤテ', 'カゲロウ', 'ツバメ', 'イブキ', 'コハク', 'ナギ', 'ソウマ', 'ヒビキ', 'ミナト', 'レン', 'アオイ', 'カイ', 'ユズ', 'トキ', 'ホクト', 'ライカ', 'セツナ'];
 const CLOTHES = [0x3949ab, 0x00897b, 0x6d4c41, 0x5e35b1, 0x546e7a, 0xc0ca33, 0x00acc1, 0x8e24aa];
@@ -83,12 +86,18 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
   const balance = data.balance;
   const seed = config.seed ?? ((Date.now() & 0xffffff) ^ 0x5eed);
   const rng = makeRng(seed);
+  const solo = isSoloMode(config.mode);
+  // チャレンジはお題（setup）のステージ・陣営・キャラで
+  const challenge = config.mode === 'challenge' ? data.challengeById[config.challengeId] : null;
+  if (config.mode === 'challenge' && !challenge) throw new Error(`チャレンジ ${config.challengeId} がない`);
+  if (challenge) config = { ...config, ...challengeChoice(challenge, config, data) };
   const stageData = (config.stageId === 'random' ? rng.pick(data.stages) : data.stages.find(s => s.id === config.stageId)) ?? data.stages[0];
   const scene = makeScene();
   const stage = buildStage(stageData);
   scene.add(stage.group);
   // 天気（トレーニングは晴れ）
-  const weather = config.mode === 'training' ? pickWeather(balance, rng, config.weatherId ?? balance.weather?.[0]?.id) : pickWeather(balance, rng, config.weatherId);
+  const fixedWeather = config.mode === 'training' ? balance.weather?.[0]?.id : config.mode === 'challenge' ? balance.solo?.challenge?.weather : null; // チャレンジは毎回同じ天気
+  const weather = pickWeather(balance, rng, config.weatherId ?? fixedWeather);
   applyWeather(scene, stageData, weather);
 
   const W = {
@@ -97,6 +106,10 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
     effects: net ? net.wrapEffects(createEffects(scene, data)) : createEffects(scene, data), combat: createCombat(), ridersInMatch: [], zone: null, player: null, weather,
     ended: false, trainingKills: 0
   };
+  // できごと（撃破・ダメージ・状態異常・進化など）。W.emit で知らせ、W.on で受け取る（src/core/events.js）
+  const events = createEvents();
+  W.on = events.on;
+  W.emit = events.emit;
   // お知らせの宛先（オンラインでは net が各プレイヤーへ送る）
   W.tell = (f, text) => { if (f === W.player) hud.notice(text); W.netTell?.(f, text); };
   W.announce = (text) => { hud.notice(text); W.netAnnounce?.(text); };
@@ -105,6 +118,7 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
   W.items = createItems(W);
   W.citizens = createCitizens(W);
   const enemies = createEnemies(W);
+  W.spawner = enemies; // 敵を出す（ソロ限定モード・テスト用）
   const bosses = createBosses(W);
   W.bosses = bosses;
   const gimmicks = createGimmicks(W);
@@ -147,6 +161,11 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
   const humans = config.humans ?? [{ id: 'p0', name: config.name, side: config.side, riderId: config.riderId, kaijinId: config.kaijinId, skills: config.skills, finisher: config.finisher, kaijinFinisher: config.kaijinFinisher, kaijinPattern: config.kaijinPattern, look: config.look }];
   const HUMAN_CLOTHES = [0xe53935, 0x1e88e5, 0x43a047, 0xfb8c00, 0x8e24aa, 0x00897b, 0xfdd835, 0x6d4c41, 0xd81b60, 0x3949ab, 0x7cb342, 0x546e7a];
   humans.forEach((h, i) => {
+    // 技がそのライダーのものでないとき（チャレンジでライダーが決まっているときなど）は、そのライダーの初期の技
+    const hr = data.riderById[h.riderId];
+    if (h.side === 'rider' && hr && !(Array.isArray(h.skills) && h.skills.length === 3 && h.skills.every(id => hr.skills.includes(id)) && hr.finishers.includes(h.finisher))) {
+      h = { ...h, skills: [...hr.defaultSkills], finisher: hr.defaultFinisher };
+    }
     const f = createFighter(W, {
       id: h.id, name: h.name || (i === 0 ? 'あなた' : `プレイヤー${i + 1}`), isPlayer: i === 0, kind: h.side,
       riderId: h.riderId, kaijinId: h.kaijinId,
@@ -195,10 +214,31 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
     W.zone = createZone(W, { short: config.short });
     bosses.setup(stageData);
     W.announce('最後の1人になるまで戦え！');
+  } else if (solo) {
+    gimmicks.spawnAll();
+    W.solo = createSolo(W, config, { enemies, bosses, safeSpawn, addBot });
+    W.solo.setup();
   } else {
     setupTraining();
     gimmicks.spawnAll();
     hud.notice('トレーニング：T ダミー / Y アイテム補充 / U 補給投下 / H ゲージ満タン / J スーパーアイテム / B ボス');
+  }
+
+  // NPC を1人足す（チャレンジの敵の怪人）
+  function addBot(c) {
+    const k = data.kaijinById[c.kaijinId] ?? W.rng.pick(data.kaijin);
+    const r = data.riderById[c.riderId] ?? W.rng.pick(data.riders);
+    const i = W.fighters.length;
+    const f = createFighter(W, {
+      id: 'b' + i, name: shuffle(W.rng, BOT_NAMES)[0], kind: c.kind, riderId: r.id, kaijinId: k.id, difficulty: c.difficulty ?? 'normal',
+      loadout: c.kind === 'kaijin'
+        ? { skills: [], finisher: W.rng.pick(k.finishers).base, pattern: W.rng.pick(data.customize.kaijin.patterns.filter(p => !p.unlock)).id }
+        : { skills: shuffle(W.rng, r.skills).slice(0, 3), finisher: W.rng.pick(r.finishers) },
+      spawn: c.spawn, facing: W.rng.range(0, Math.PI * 2), clothes: W.rng.pick(CLOTHES)
+    });
+    f.brain = createBot(W, f);
+    W.fighters.push(f);
+    return f;
   }
 
   // ── トレーニングの準備 ──
@@ -243,6 +283,12 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
       if (f === player) { respawnTimer = balance.respawnSeconds; hud.notice('やられた… まもなく復活'); }
       return;
     }
+    if (solo) { // ソロ限定モード：プレイヤーがやられたら終わり（NPC の怪人はそのまま消える）
+      if (killer?.isFighter) killer.stats.kills++;
+      if (f === player) W.solo.playerDown();
+      else W.feedAll(`${killer?.name ?? '誰か'} が ${f.name} を倒した`);
+      return;
+    }
     f.stats.place = aliveCount() + 1;
     f.stats.survived = W.elapsed;
     if (killer?.isFighter) {
@@ -275,7 +321,7 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
       survived: f.alive ? W.elapsed : f.stats.survived
     }));
     list.sort((a, b) => (a.place || 0.5) - (b.place || 0.5));
-    return { list, player: list.find(x => x.isPlayer), time: W.elapsed };
+    return { list, player: list.find(x => x.isPlayer), time: W.elapsed, mode: config.mode, solo: W.solo?.result() ?? null };
   }
 
   function finish() {
@@ -362,8 +408,10 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
     W.effects.update(dt);
     for (const g of stage.gates) g.ring.rotation.z += dt * 0.8;
 
+    if (W.solo?.update(dt)) finish();
+
     // カメラ
-    if (player.alive || config.mode === 'training') {
+    if (player.alive || config.mode === 'training' || solo) {
       controller.updateCamera(dt, player, true);
     } else {
       if (playing) {
@@ -383,7 +431,7 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
     if (dark !== scene.userData.lights.dark) updateLights(scene, dark);
     const area = areaAt(stage.areaRects, player.pos.x, player.pos.z);
     if (area && area.id !== lastArea && player.alive) { lastArea = area.id; hud.notice(area.name); }
-    hud.update(dt, W, player.alive ? player : (spectate ?? player), { area: area?.name, spectating: !player.alive && config.mode === 'battle', alive: aliveCount(), firstPerson: !!controller.state?.firstPerson });
+    hud.update(dt, W, player.alive ? player : (spectate ?? player), { area: area?.name, spectating: !player.alive && config.mode === 'battle', alive: aliveCount(), firstPerson: !!controller.state?.firstPerson, solo: W.solo?.hud() });
 
     net?.afterStep(W, dt);
     if (endTimer > 0) { endTimer -= dt; if (endTimer <= 0) finish(); }

@@ -8,15 +8,23 @@ async function loadJson(name) {
   return res.json();
 }
 
+export const DATA_FILES = FILES;
+
 export async function loadGameData() {
   const loaded = await Promise.all(FILES.map(loadJson));
-  const data = Object.fromEntries(FILES.map((n, i) => [n, loaded[i]]));
+  const data = indexGameData(Object.fromEntries(FILES.map((n, i) => [n, loaded[i]])));
+  const problems = validate(data);
+  if (problems.length) console.warn('[data] 書き間違いの可能性:', problems);
+  return data;
+}
+
+// 読み込んだ JSON に「ID → 中身」の早引きを足す（テストでも同じものを使う）
+export function indexGameData(data) {
   data.moveById = Object.fromEntries(data.moves.map(m => [m.id, m]));
   data.riderById = Object.fromEntries(data.riders.map(r => [r.id, r]));
   data.kaijinById = Object.fromEntries(data.kaijin.map(k => [k.id, k]));
   data.enemyById = Object.fromEntries(data.enemies.map(e => [e.id, e]));
-  const problems = validate(data);
-  if (problems.length) console.warn('[data] 書き間違いの可能性:', problems);
+  data.challengeById = Object.fromEntries((data.challenges ?? []).map(c => [c.id, c]));
   return data;
 }
 

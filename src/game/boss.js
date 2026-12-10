@@ -55,6 +55,8 @@ export function createBosses(W) {
   function spawn(def, x, z) {
     if (x === undefined) ({ x, z } = appearSpot(def));
     const hp = BR.bossHp(def, W.fighters.length, cfg);
+    const hpMult = W.bossHpMult ?? 1; // ボスラッシュの難しさ
+    if (hpMult !== 1) { hp.body = Math.round(hp.body * hpMult); hp.heads = hp.heads.map(h => Math.round(h * hpMult)); }
     const model = createBossModel(def);
     W.scene.add(model.root);
     const e = {
@@ -177,11 +179,11 @@ export function createBosses(W) {
       W.announce(`${e.name} が怒った！ 攻撃が激しくなる`);
       W.effects.ring(e.pos.x, e.pos.z, 12, 0xff1744, 0.8);
     }
-    if (e.hp <= 0) die(e, hit.from);
+    if (e.hp <= 0) die(e, hit.from, hit);
     return dealt;
   }
 
-  function die(e, by) {
+  function die(e, by, hit = null) {
     e.alive = false;
     W.scene.remove(e.model.root);
     for (const h of e.heads) if (h.alive) { h.alive = false; W.scene.remove(h.bar.group); }
@@ -199,6 +201,7 @@ export function createBosses(W) {
     W.feedAll(`${killer?.name ?? '誰か'} がボス ${e.name} を倒した`);
     if (current === e) current = null;
     W.setSky?.(false);
+    W.emit?.('kill', { by: killer, target: e, hit });
     W.onEnemyDown?.(e, killer);
   }
 
@@ -289,7 +292,7 @@ export function createBosses(W) {
 
   // ── 技 ──
   function hitOf(a) {
-    const h = { damage: a.damage ?? 0, knock: a.knock ?? 3 };
+    const h = { damage: (a.damage ?? 0) * (W.bossDamageMult ?? 1), knock: a.knock ?? 3 }; // bossDamageMult：ボスラッシュの難しさ
     for (const k of ['knockup', 'burn', 'stun', 'slow', 'slowTime']) if (a[k] !== undefined) h[k] = a[k];
     return h;
   }

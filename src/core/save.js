@@ -11,10 +11,10 @@ export const cleanText = (s, n) => (typeof s === 'string' ? [...s.replace(/[\u00
 const idIn = (list, id, def) => ((list ?? []).some(x => x.id === id) ? id : def);
 const first = (list) => list?.[0]?.id;
 
-// 解放条件（unlock）があるもの。4-11（ソロ限定モード）を作るまでは全部使える
+// 解放条件（unlock）があるもの。save がないとき（NPC の見た目など）は、解放のいらないものだけ
 export function isUnlocked(item, save) {
   if (!item?.unlock) return true;
-  return true; // 4-11 で save.unlocks.includes(item.unlock) にする
+  return !!save?.unlocks?.includes(item.unlock);
 }
 
 // ── 生身 ──
@@ -27,10 +27,10 @@ export function defaultCharacter(data, i = 0) {
   };
 }
 // rand：0〜1 を返す関数（試合中は試合の乱数、画面では Math.random）
-export function randomCharacter(data, rand = Math.random, name = '') {
+export function randomCharacter(data, rand = Math.random, name = '', save = null) {
   const C = data.customize.character;
   const pick = (list) => list[Math.floor(rand() * list.length)];
-  const id = (list) => pick(list.filter(x => isUnlocked(x))).id;
+  const id = (list) => pick(list.filter(x => isUnlocked(x, save))).id;
   return {
     name, body: id(C.body), skin: pick(C.skinColors), face: id(C.face), eyes: id(C.eyes), eyesColor: pick(['#212121', '#4e342e', '#1565c0', '#2e7d32']),
     hair: id(C.hair), hairColor: pick(['#212121', '#3e2723', '#5d4037', '#8d6e63', '#fdd835', '#e53935', '#1e88e5', '#ffffff']),
@@ -111,7 +111,7 @@ export function normalizeSave(raw, data, legacy = null) {
   const st = s.settings && typeof s.settings === 'object' ? s.settings : {};
   const num = (v, d, lo, hi) => (typeof v === 'number' && v >= lo && v <= hi ? v : d);
   const vol = st.volume ?? {};
-  return {
+  const out = {
     version: SAVE_VERSION, characters: chars,
     current: Number.isInteger(s.current) && s.current >= 0 && s.current < chars.length ? s.current : 0,
     riderSettings, kaijinSettings,
@@ -125,12 +125,97 @@ export function normalizeSave(raw, data, legacy = null) {
       quality: ['low', 'mid', 'high'].includes(st.quality) ? st.quality : 'mid',
       damageNumbers: st.damageNumbers !== false, killFeed: st.killFeed !== false
     },
-    records: {
-      bossRushBest: typeof s.records?.bossRushBest === 'number' ? s.records.bossRushBest : null,
-      survivalBestWave: num(s.records?.survivalBestWave, 0, 0, 9999),
-      challengeStars: s.records?.challengeStars && typeof s.records.challengeStars === 'object' ? s.records.challengeStars : {}
-    }
+    records: cleanRecords(s.records, data)
   };
+  refreshUnlocks(out, data); // 記録から解放を数え直す（解放条件があとで増えても合うように）
+  return out;
+}
+
+// ── ソロ限定モードの記録 ──
+// bossRushBest：難しさごとのクリアタイム（秒）。前の形（数字1つ）は「ふつう」の記録として引きつぐ
+// survivalBestWave：到達した波（ステージごとの最高と、全体の最高）
+// challengeStars / challengeBest：お題ごとの星（0〜3）と、いちばん早いクリアタイム（秒）
+function cleanRecords(r, data) {
+  const rec = r && typeof r === 'object' ? r : {};
+  const time = (v) => (typeof v === 'number' && v > 0 && v < 1e6 ? v : null);
+  const br = typeof rec.bossRushBest === 'number' ? { normal: rec.bossRushBest } : (rec.bossRushBest ?? {});
+  const ids = new Set((data.challenges ?? []).map(c => c.id));
+  const stars = {}, best = {};
+  for (const [id, n] of Object.entries(rec.challengeStars ?? {})) if (ids.has(id) && Number.isInteger(n) && n >= 0 && n <= 3) stars[id] = n;
+  for (const [id, t] of Object.entries(rec.challengeBest ?? {})) if (ids.has(id) && time(t)) best[id] = t;
+  const stageWave = {};
+  for (const st of data.stages ?? []) { const w = rec.survivalStageWave?.[st.id]; if (Number.isInteger(w) && w > 0) stageWave[st.id] = w; }
+  const wave = rec.survivalBestWave;
+  return {
+    bossRushBest: { normal: time(br.normal), hard: time(br.hard) },
+    survivalBestWave: Number.isInteger(wave) && wave >= 0 && wave < 10000 ? wave : 0,
+    survivalStageWave: stageWave,
+    challengeStars: stars, challengeBest: best
+  };
+}
+
+// 星の合計
+export const totalStars = (save) => Object.values(save.records.challengeStars).reduce((a, n) => a + n, 0);
+
+// 解放条件（customize.unlockRules のキー）を今の記録で満たしているか
+//  challenge_<N>stars：星が合計 N 個 / challenge_kaijin_<N>：怪人のお題を N 個クリア
+//  bossrush_clear / bossrush_hard：ボスラッシュ（「むずかしい」）をクリア / survival_wave<N>：サバイバルで N 波に到達
+export function unlockMet(key, save, data) {
+  const r = save.records;
+  let m;
+  if ((m = /^challenge_(\d+)stars$/.exec(key))) return totalStars(save) >= Number(m[1]);
+  if ((m = /^challenge_kaijin_(\d+)$/.exec(key))) return (data.challenges ?? []).filter(c => c.setup?.side === 'kaijin' && (r.challengeStars[c.id] ?? 0) > 0).length >= Number(m[1]);
+  if (key === 'bossrush_clear') return !!(r.bossRushBest.normal || r.bossRushBest.hard);
+  if (key === 'bossrush_hard') return !!r.bossRushBest.hard;
+  if ((m = /^survival_wave(\d+)$/.exec(key))) return r.survivalBestWave >= Number(m[1]);
+  return false;
+}
+
+// 記録を見て、新しく満たした解放条件と称号を save に足す。足したものを返す
+export function refreshUnlocks(save, data) {
+  const rules = data.customize.unlockRules ?? {};
+  const added = [];
+  for (const key of Object.keys(rules)) {
+    if (!save.unlocks.includes(key) && unlockMet(key, save, data)) { save.unlocks.push(key); added.push({ key, text: rules[key] }); }
+  }
+  const titles = [];
+  for (const t of data.customize.titles ?? []) {
+    if (!save.titles.includes(t.id) && isUnlocked(t, save)) { save.titles.push(t.id); titles.push(t); }
+  }
+  return { unlocks: added, titles };
+}
+
+// 解放されるもの（キャラクリのパーツ・模様など）の名前の一覧。key：解放条件
+export function unlockedItems(data, key) {
+  const out = [];
+  const walk = (o) => {
+    if (Array.isArray(o)) o.forEach(walk);
+    else if (o && typeof o === 'object') { if (o.unlock === key && o.name) out.push(o.name); Object.values(o).forEach(walk); }
+  };
+  walk(data.customize);
+  return out;
+}
+
+// ソロ限定モードの結果をセーブに入れる。result：src/game/solo.js の result()
+// 返すもの：{ best（記録を更新したか）, unlocks, titles }
+export function recordSolo(save, data, result) {
+  const r = save.records;
+  let best = false;
+  if (result.mode === 'bossrush' && result.cleared) {
+    const k = result.difficulty === 'hard' ? 'hard' : 'normal';
+    if (!r.bossRushBest[k] || result.time < r.bossRushBest[k]) { r.bossRushBest[k] = result.time; best = true; }
+  }
+  if (result.mode === 'survival') {
+    if (result.wave > r.survivalBestWave) { r.survivalBestWave = result.wave; best = true; }
+    if (result.stageId && result.wave > (r.survivalStageWave[result.stageId] ?? 0)) r.survivalStageWave[result.stageId] = result.wave;
+  }
+  if (result.mode === 'challenge' && result.cleared && data.challengeById?.[result.challengeId]) {
+    const id = result.challengeId;
+    if (result.stars > (r.challengeStars[id] ?? 0)) { r.challengeStars[id] = result.stars; best = true; }
+    if (!r.challengeBest[id] || result.time < r.challengeBest[id]) { r.challengeBest[id] = result.time; best = true; }
+  }
+  const got = refreshUnlocks(save, data);
+  return { best, ...got };
 }
 
 // 古い形（version なし）から。前のロビーに保存していた名前・技・必殺技・模様を引きつぐ

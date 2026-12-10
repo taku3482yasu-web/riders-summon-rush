@@ -289,5 +289,44 @@
   "afterKillCalm": 20,
   "note": "NPCの戦うペース。prepTime 秒までは sightEarly の距離の相手としか戦わない。そのあと rampTime 秒かけて見える距離が sight → sightLate に広がる。HPが retreatHealth を切ると逃げて calmTime 秒は戦わない。同じ相手を chaseLimit 秒追っても倒せなければ chaseCooldown 秒あきらめる。見つけた相手と戦うかは1回だけ決める：確率は engageEarly から rampTime 秒かけて engageLate へ。戦わないと決めた相手は ignoreTime 秒見のがす。相手を倒したら afterKillCalm 秒はアイテム集めにもどる"
  },
-  "throwAim": { "pitchNear": 1.0, "pitchFar": -0.2, "minDistance": 2, "note": "山なりの投げる武器の飛ぶ距離。カメラの上下（pitch）が pitchNear 以上で minDistance、pitchFar 以下で武器の range いっぱい。間はまっすぐ変わる" }
+  "throwAim": { "pitchNear": 1.0, "pitchFar": -0.2, "minDistance": 2, "note": "山なりの投げる武器の飛ぶ距離。カメラの上下（pitch）が pitchNear 以上で minDistance、pitchFar 以下で武器の range いっぱい。間はまっすぐ変わる" },
+ "solo": {
+  "bossRush": {
+   "order": ["megalo_golem", "gankutsuou", "kodai_orochi", "gate_chimera"],
+   "riderStart": ["base", "alt", "alt"],
+   "kaijinStartStep": 2,
+   "firstDelay": 5,
+   "restTime": 20,
+   "restSupports": ["heal_kit", "heal_drink"],
+   "restKaijinEvolve": 100,
+   "spawnDistance": 28,
+   "difficulty": { "normal": { "hp": 1.0, "damage": 1.0 }, "hard": { "hp": 1.6, "damage": 1.4 } },
+   "note": "ボスラッシュ。order の順に1体ずつ出る。ライダーは riderStart の1つ目のフォームで変身した状態から、残りはカプセルで持つ。怪人は kaijinStartStep（成体）から。ボスの間に restTime 秒の休憩があり、restSupports の回復アイテムと強化カプセル（装着武器）が落ちる（怪人は回復アイテムと進化ゲージ restKaijinEvolve）。difficulty はボスのHPと攻撃の倍率"
+  },
+  "survival": {
+   "areas": { "city": "construction", "quarry": "gravel", "forest": "ruins" },
+   "firstDelay": 5,
+   "breakTime": 10,
+   "baseCount": 4,
+   "perWave": 2,
+   "knightFrom": 3,
+   "knightEvery": 3,
+   "bossEvery": 10,
+   "maxAlive": 24,
+   "spawnInterval": 0.6,
+   "drops": 3,
+   "startDrops": 4,
+   "citizens": 3,
+   "note": "怪人サバイバル。ステージごとに areas の1エリアだけで戦う（外には出られない）。第n波の敵は baseCount + perWave×(n−1) 体。knightFrom 波から knightEvery 波ごとにゲートナイトが1体ずつ増える。bossEvery 波ごとにステージのボス。同時に出ている敵は maxAlive まで（spawnInterval 秒に1体ずつ出す）。波の間（breakTime 秒）に drops 個のアイテムが落ち、一般人が citizens 人まで戻る。始めに startDrops 個（ライダーは自分の基本のカプセルを1つ必ず）"
+  },
+  "challenge": {
+   "startDelay": 3,
+   "weather": "day_clear",
+   "dummyModes": ["still", "walk", "still"],
+   "enemyKaijinDifficulty": "normal",
+   "bossDistance": 40,
+   "dummyHp": 99999,
+   "note": "チャレンジ。startDelay 秒のあとに時間が進み始める。天気はいつも weather。dummies のダミーは dummyModes の順に並び、HP は dummyHp（倒れない）。enemyKaijin の怪人（NPC）の強さ。setup.boss のボスは bossDistance m 先に出る"
+  }
+ }
 }

@@ -12,9 +12,10 @@ export function createCitizens(W) {
   const list = [];
   let nextId = 1;
 
-  function spawn(rng, count) {
+  // rect：このエリアの中だけに出す（怪人サバイバル）
+  function spawn(rng, count, rect = null) {
     for (let i = 0; i < count; i++) {
-      const a = rng.pick(W.stage.areaRects);
+      const a = rect ?? rng.pick(W.stage.areaRects);
       const p = W.items.freeSpot(rng, a.x0 + 6, a.z0 + 6, a.x1 - 6, a.z1 - 6);
       const model = createCharacter({ body: rng.pick(CLOTHES), hair: rng.pick(HAIR), accent: 0xeeeeee, outline: false });
       model.root.scale.setScalar(0.85);
@@ -107,6 +108,7 @@ export function createCitizens(W) {
     if (roomy) f.give(item); else W.items.drop(item, c.pos.x, c.pos.z);
     addGauge(f, W.balance, W.balance.finisherGauge.rescue);
     f.stats.rescued++;
+    W.emit?.('rescue', { f });
     W.effects.ring(c.pos.x, c.pos.z, 1.8, 0x80deea);
     W.effects.pillar(c.pos.x, 0, c.pos.z, 0x80deea);
     W.tell(f, `救助した！「ありがとう！」 ${roomy ? '' : '（持ち物がいっぱいなので足元に置いた）'}`);
