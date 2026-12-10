@@ -49,11 +49,12 @@ export function pickWeather(balance, rng, id = null) {
 }
 
 // ステージの空・地面と天気の明るさ・霧・空の色を画面に反映する（ホストと参加者で同じ）
-export function applyWeather(scene, stageData, weather) {
+// keepFog：画質「低」でも霧を残す天気の ID（balance.lowQuality.keepFogWeather。夜・霧）
+export function applyWeather(scene, stageData, weather, keepFog = []) {
   const sky = new THREE.Color(weather?.sky ?? stageData.sky ?? '#9fd3ff');
   scene.background = sky.clone();
   const fog = weather?.fog ?? [80, 220];
-  scene.fog = isLowQuality() ? null : new THREE.Fog(sky.clone(), fog[0], fog[1]); // 画質「低」は霧なし
+  scene.fog = isLowQuality() && !keepFog.includes(weather?.id) ? null : new THREE.Fog(sky.clone(), fog[0], fog[1]); // 画質「低」は霧なし（夜・霧の天気は残す）
   const L = scene.userData.lights;
   L.light = weather?.light ?? 1;
   updateLights(scene);
@@ -99,7 +100,7 @@ export function createMatch({ data, config, camera, hud, controller, onEnd, net 
   // 天気（トレーニングは晴れ）
   const fixedWeather = config.mode === 'training' ? balance.weather?.[0]?.id : config.mode === 'challenge' ? balance.solo?.challenge?.weather : null; // チャレンジは毎回同じ天気
   const weather = pickWeather(balance, rng, config.weatherId ?? fixedWeather);
-  applyWeather(scene, stageData, weather);
+  applyWeather(scene, stageData, weather, balance.lowQuality?.keepFogWeather);
 
   const W = {
     scene, stage, stageData, data, balance, camera, hud, mode: config.mode, bossWarn: null,

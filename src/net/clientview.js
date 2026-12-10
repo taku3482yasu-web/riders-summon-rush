@@ -27,7 +27,7 @@ export function createClientView({ data, start, myId, camera, hud, controller, r
   const stage = buildStage(stageData);
   scene.add(stage.group);
   const weather = (balance.weather ?? []).find(w => w.id === start.weatherId) ?? null;
-  applyWeather(scene, stageData, weather);
+  applyWeather(scene, stageData, weather, data.balance.lowQuality?.keepFogWeather);
   const sealReady = {};
   const aimMarker = createAimMarker(scene, balance);
   hud.setStage(stage);

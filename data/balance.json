@@ -328,5 +328,6 @@
    "dummyHp": 99999,
    "note": "チャレンジ。startDelay 秒のあとに時間が進み始める。天気はいつも weather。dummies のダミーは dummyModes の順に並び、HP は dummyHp（倒れない）。enemyKaijin の怪人（NPC）の強さ。setup.boss のボスは bossDistance m 先に出る"
   }
- }
+ },
+ "lowQuality": { "keepFogWeather": ["night", "fog"], "note": "画質「低」は霧を切るが、keepFogWeather の天気では残す（霧で遠くが見えにくいこと自体がゲームの一部なので、低の人だけ有利にならないように）" }
 }

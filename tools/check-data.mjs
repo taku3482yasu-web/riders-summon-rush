@@ -152,6 +152,7 @@ for (const id of solo.bossRush?.restSupports ?? []) if (!items.supports.some(x =
 for (const k of ['normal', 'hard']) if (!solo.bossRush?.difficulty?.[k]) ng(`solo.bossRush.difficulty.${k} がない`);
 for (const [sid, aid] of Object.entries(solo.survival?.areas ?? {})) if (!stages.find(x => x.id === sid)?.areas.some(a => a.id === aid)) ng(`solo.survival.areas：${sid} のエリア ${aid} がない`);
 if (solo.challenge?.weather && !balance.weather.some(w => w.id === solo.challenge.weather)) ng(`solo.challenge.weather：天気 ${solo.challenge.weather} がない`);
+for (const id of balance.lowQuality?.keepFogWeather ?? []) if (!balance.weather.some(w => w.id === id)) ng(`lowQuality.keepFogWeather：天気 ${id} がない`);
 const RULE = /^(challenge_\d+stars|challenge_kaijin_\d+|bossrush_clear|bossrush_hard|survival_wave\d+)$/;
 for (const k of Object.keys(customize.unlockRules)) if (!RULE.test(k)) ng(`解放条件 ${k} は記録から判定できない（src/core/save.js の unlockMet）`);
 for (const group of ['se', 'bgm', 'standby', 'henshin']) for (const [id, file] of Object.entries(audio[group])) if (!has(file)) ng(`音がない：${group}.${id} → ${file}`);
