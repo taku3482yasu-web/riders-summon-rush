@@ -43,12 +43,25 @@ export function buildStage(stage) {
     }
     return m;
   };
+  // 同じ形がたくさんあるもの（ばらばらに置く木・線路の枕木とレール）は、置き場所だけ集めて最後に InstancedMesh で1回に描く（重さ対策）
+  const many = new Map(); // key → { geo, mat, items: [{ x, y, z, sx, sy, sz }] }
+  const addMany = (key, makeGeo, color, x, y, z, sx = 1, sy = 1, sz = 1) => {
+    if (!many.has(key)) many.set(key, { geo: makeGeo(), mat: toon(color), items: [] });
+    many.get(key).items.push({ x, y, z, sx, sy, sz });
+  };
+  const flushMany = () => {
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3();
+    for (const { geo, mat, items } of many.values()) {
+      const im = new THREE.InstancedMesh(geo, mat, items.length);
+      items.forEach((it, i) => { m.compose(p.set(it.x, it.y, it.z), q, sc.set(it.sx, it.sy, it.sz)); im.setMatrixAt(i, m); });
+      im.computeBoundingSphere();
+      group.add(im);
+    }
+    many.clear();
+  };
   const addTree = (x, z) => {
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 2.2, 6), toon(0x7a5230));
-    trunk.position.set(x, 1.1, z);
-    const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(1.5, 0), toon(0x3f9a4a));
-    leaf.position.set(x, 3.0, z);
-    group.add(trunk, leaf);
+    addMany('treeTrunk', () => new THREE.CylinderGeometry(0.25, 0.3, 2.2, 6), 0x7a5230, x, 1.1, z);
+    addMany('treeLeaf', () => new THREE.IcosahedronGeometry(1.5, 0), 0x3f9a4a, x, 3.0, z);
     boxes.push({ minX: x - 0.35, maxX: x + 0.35, minZ: z - 0.35, maxZ: z + 0.35, top: 2.2 });
   };
   const addGate = (x, z) => {
@@ -246,8 +259,8 @@ export function buildStage(stage) {
     } else if (area.type === 'rail') {
       // マップを横切る線路（見た目だけ）とホーム（乗れる）
       for (const dz of [-6, 6]) {
-        for (const off of [-0.75, 0.75]) { const r = new THREE.Mesh(new THREE.BoxGeometry(stage.cell, 0.15, 0.15), toon(0x9e9e9e)); r.position.set(xc, 0.12, zc + dz + off); group.add(r); }
-        for (let k = 0; k < 20; k++) { const sl = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.1, 2.2), toon(0x5d4037)); sl.position.set(x0 + 2 + k * 4, 0.06, zc + dz); group.add(sl); }
+        for (const off of [-0.75, 0.75]) addMany('rail', () => new THREE.BoxGeometry(1, 0.15, 0.15), 0x9e9e9e, xc, 0.12, zc + dz + off, stage.cell, 1, 1);
+        for (let k = 0; k < 20; k++) addMany('sleeper', () => new THREE.BoxGeometry(0.4, 0.1, 2.2), 0x5d4037, x0 + 2 + k * 4, 0.06, zc + dz);
       }
       addBox(xc - 10, zc, 30, 4, 0.5, 0xbdbdbd); // ホーム
       for (let k = 0; k < 2; k++) addBox(xc + 14 + k * 8, zc - 6, 3.5, 2.2, 2.4, 0x6d4c41); // 止まっているトロッコ（4-8 以降で動かす）
@@ -319,6 +332,7 @@ export function buildStage(stage) {
   );
 
   placeGimmicks(stage, props, areaRects, boxes, rng, group);
+  flushMany();
   return { group, boxes, footprints, gates, areaRects, halfW, halfD, breakables, id: stage.id, props, darkRects: props.darkRects, zones: props.zones };
 }
 

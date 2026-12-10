@@ -18,6 +18,8 @@ export function toon(color, opts = {}) {
 
 // 裏返した少し大きいメッシュで輪郭線を描く（キャラクター用）
 const outlineMat = new THREE.MeshBasicMaterial({ color: 0x111111, side: THREE.BackSide });
+// 画質「低」では全部の輪郭線をまとめて消す（同じマテリアルを使っているので、描く数も減る）
+export function setOutlines(on) { outlineMat.visible = on; }
 export function withOutline(mesh, thickness = 0.06) {
   const o = new THREE.Mesh(mesh.geometry, outlineMat);
   o.scale.setScalar(1 + thickness);

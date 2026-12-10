@@ -13,6 +13,7 @@ import { createClientView } from './net/clientview.js';
 import { createCustomize } from './ui/customize.js';
 import { loadSave, writeSave, recordSolo, unlockedItems, totalStars } from './core/save.js';
 import { SOLO_LABEL, timeText } from './core/solo.js';
+import { setQuality } from './render/quality.js';
 
 const $ = (id) => document.getElementById(id);
 const showError = (text) => {
@@ -59,6 +60,7 @@ const profileOf = (cfg) => ({ name: cfg.name, side: cfg.side, riderId: cfg.rider
 
 // キャラクリのセーブ（customize.saveKey）
 const store = { save: loadSave(localStorage, data), storage: localStorage };
+setQuality(store.save.settings.quality); // 画質「低」：輪郭線と霧を切る
 
 function hideScreens() {
   for (const id of ['lobby', 'room', 'results', 'overlay', 'custom']) $(id).classList.add('hidden');

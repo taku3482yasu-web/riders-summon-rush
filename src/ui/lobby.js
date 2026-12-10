@@ -1,7 +1,8 @@
 // ロビー：モード・陣営・ライダー（または怪人）・ステージ・人数・強さを選ぶ
 // 名前・見た目・技の付け替え・決め台詞はキャラクリ（ui/customize.js）で。ここは中身を見せるだけ
 // ソロ限定モード（ボスラッシュ・怪人サバイバル・チャレンジ）の難しさ・お題選びと記録もここ
-import { currentCharacter, riderSettingsOf, kaijinSettingsOf, lookOf, totalStars } from '../core/save.js';
+import { currentCharacter, riderSettingsOf, kaijinSettingsOf, lookOf, totalStars, writeSave } from '../core/save.js';
+import { setQuality } from '../render/quality.js';
 import { isSoloMode, survivalArea, challengeChoice, timeText } from '../core/solo.js';
 import { starText, requireText } from '../core/challenge.js';
 const KEY = 'rsr-lobby-v2';
@@ -98,6 +99,12 @@ export function createLobby(data, handlers, store = null) {
     });
     seg('sel-kaijin', data.kaijin.filter(k => k.tribe === cur.tribe).map(k => [k.id, partOf(k, 1)]), () => cfg.kaijinId, v => selectKaijin(v));
     seg('sel-stage', [...data.stages.map(s => [s.id, s.name]), ['random', 'ランダム']], () => cfg.stageId, v => cfg.stageId = v);
+    if (store?.save) { // 画質はキャラクリと同じセーブ（settings.quality）
+      const st = store.save.settings;
+      seg('sel-quality', [['low', '低（輪郭線・霧なし）'], ['mid', 'ふつう']], () => (st.quality === 'low' ? 'low' : 'mid'), v => {
+        st.quality = v; setQuality(v); writeSave(store.storage ?? localStorage, data, store.save);
+      });
+    }
     seg('sel-players', [[4, '4人'], [8, '8人'], [12, '12人']], () => cfg.players, v => cfg.players = v);
     seg('sel-diff', [['easy', 'よわい'], ['normal', 'ふつう'], ['hard', 'つよい']], () => cfg.difficulty, v => cfg.difficulty = v);
     seg('sel-length', [[false, '標準'], [true, '短め']], () => cfg.short, v => cfg.short = v);

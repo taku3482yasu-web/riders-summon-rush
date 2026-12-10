@@ -21,6 +21,7 @@ import { capsuleForms } from '../core/rules.js';
 import { createEvents } from '../core/events.js';
 import { isSoloMode, challengeChoice } from '../core/solo.js';
 import { createSolo } from './solo.js';
+import { isLowQuality } from '../render/quality.js';
 
 const BOT_NAMES = ['アカツキ', 'シグレ', 'ハヤテ', 'カゲロウ', 'ツバメ', 'イブキ', 'コハク', 'ナギ', 'ソウマ', 'ヒビキ', 'ミナト', 'レン', 'アオイ', 'カイ', 'ユズ', 'トキ', 'ホクト', 'ライカ', 'セツナ'];
 const CLOTHES = [0x3949ab, 0x00897b, 0x6d4c41, 0x5e35b1, 0x546e7a, 0xc0ca33, 0x00acc1, 0x8e24aa];
@@ -52,7 +53,7 @@ export function applyWeather(scene, stageData, weather) {
   const sky = new THREE.Color(weather?.sky ?? stageData.sky ?? '#9fd3ff');
   scene.background = sky.clone();
   const fog = weather?.fog ?? [80, 220];
-  scene.fog = new THREE.Fog(sky.clone(), fog[0], fog[1]);
+  scene.fog = isLowQuality() ? null : new THREE.Fog(sky.clone(), fog[0], fog[1]); // 画質「低」は霧なし
   const L = scene.userData.lights;
   L.light = weather?.light ?? 1;
   updateLights(scene);
